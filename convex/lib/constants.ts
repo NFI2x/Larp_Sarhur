@@ -19,4 +19,4 @@ export const SUBJECT_TAGS = [
   "Thai",
   "Social Studies",
 ] as const;
-export const STUDENT_TAGS = [...SUBJECT_TAGS, GYS_TAG] as const;
+export const STUDENT_TAGS = [...SUBJECT_TAGS] as const;

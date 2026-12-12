@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { TagPicker } from "@/components/onboarding/TagPicker";
-import { GYS_TAG, STUDENT_TAGS } from "@/lib/tags";
+import { STUDENT_TAGS } from "@/lib/tags";
 import { useI18n } from "@/lib/i18n";
 
 export default function StudentInterestsPage() {
@@ -41,13 +41,7 @@ export default function StudentInterestsPage() {
       <p className="mt-2 text-sm text-zinc-500">{t.pickInterestsHint}</p>
       <div className="mt-8">
         <TagPicker
-          tags={STUDENT_TAGS.filter((tag) => tag !== GYS_TAG)}
-          selected={selected}
-          onToggle={toggle}
-        />
-        <p className="mt-6 mb-2 text-sm font-medium">{t.acceptsGys}</p>
-        <TagPicker
-          tags={[GYS_TAG]}
+          tags={[...STUDENT_TAGS]}
           selected={selected}
           onToggle={toggle}
         />

@@ -135,7 +135,7 @@ export const sendProposal = internalMutation({
     const startAt = Date.now() + DEMO_CLASS_IN_MS;
     const durationMin = 60;
     const location = "https://meet.tiwder.demo/ploy";
-    const price = profile.pricePerHour;
+    const price = profile.acceptsGys === true ? 0 : profile.pricePerHour;
 
     const appointmentId = await ctx.db.insert("appointments", {
       matchId: args.matchId,

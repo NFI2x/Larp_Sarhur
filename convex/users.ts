@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { requireUser } from "./lib/auth";
 import { STUDENT_TAGS } from "./lib/constants";
+import { withoutGys } from "./lib/tags";
 import { localeValidator, roleValidator } from "./schema";
 
 export const createUser = internalMutation({
@@ -40,7 +41,10 @@ export const currentUser = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (userId === null) return null;
-    return await ctx.db.get("users", userId);
+    const user = await ctx.db.get("users", userId);
+    if (user === null) return null;
+    if (user.interestTags === undefined) return user;
+    return { ...user, interestTags: withoutGys(user.interestTags) };
   },
 });
 
@@ -66,13 +70,31 @@ export const completeOnboarding = mutation({
   },
 });
 
+export const claimRole = mutation({
+  args: { role: roleValidator },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { userId, user } = await requireUser(ctx);
+    const displayName =
+      user.displayName.trim() ||
+      (args.role === "tutor" ? "Tutor" : user.isGuest ? "Guest" : "Student");
+    await ctx.db.patch("users", userId, {
+      role: args.role,
+      displayName,
+    });
+    return null;
+  },
+});
+
 export const setInterestTags = mutation({
   args: { tags: v.array(v.string()) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId } = await requireUser(ctx);
     const allowed = new Set<string>(STUDENT_TAGS);
-    const tags = [...new Set(args.tags)].filter((tag) => allowed.has(tag));
+    const tags = withoutGys(
+      [...new Set(args.tags)].filter((tag) => allowed.has(tag)),
+    );
     await ctx.db.patch("users", userId, { interestTags: tags });
     return null;
   },

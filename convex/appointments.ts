@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import { DEMO_REMINDER_OFFSET_MS } from "./lib/constants";
-import { requireRole, requireUser } from "./lib/auth";
+import { requireMatchMember, requireRole, requireUser } from "./lib/auth";
 import { trackJob } from "./lib/jobs";
 import { insertNotification } from "./notifications";
 import { appointmentStatusValidator } from "./schema";
@@ -21,6 +21,126 @@ const appointmentDoc = v.object({
   status: appointmentStatusValidator,
   reminderJobId: v.optional(v.id("_scheduled_functions")),
   tutorName: v.string(),
+});
+
+const appointmentView = v.object({
+  _id: v.id("appointments"),
+  _creationTime: v.number(),
+  matchId: v.id("matches"),
+  studentId: v.id("users"),
+  tutorId: v.id("users"),
+  startAt: v.number(),
+  durationMin: v.number(),
+  subject: v.string(),
+  location: v.string(),
+  price: v.number(),
+  status: appointmentStatusValidator,
+  reminderJobId: v.optional(v.id("_scheduled_functions")),
+  tutorName: v.string(),
+  canRespond: v.boolean(),
+});
+
+export const get = query({
+  args: { appointmentId: v.id("appointments") },
+  returns: v.union(v.null(), appointmentView),
+  handler: async (ctx, args) => {
+    const appointment = await ctx.db.get("appointments", args.appointmentId);
+    if (appointment === null) return null;
+    const { userId } = await requireMatchMember(ctx, appointment.matchId);
+    const tutor = await ctx.db.get("users", appointment.tutorId);
+    return {
+      ...appointment,
+      tutorName: tutor?.displayName ?? "Tutor",
+      canRespond: userId === appointment.studentId,
+    };
+  },
+});
+
+export const propose = mutation({
+  args: {
+    matchId: v.id("matches"),
+    startAt: v.number(),
+    durationMin: v.number(),
+    subject: v.string(),
+    location: v.string(),
+    price: v.number(),
+  },
+  returns: v.id("appointments"),
+  handler: async (ctx, args) => {
+    const { userId, user, match } = await requireMatchMember(ctx, args.matchId);
+    if (user.role !== "tutor" || match.tutorId !== userId) {
+      throw new Error("Only the tutor can propose a class");
+    }
+    if (match.status !== "ACCEPTED") {
+      throw new Error("Match is not active");
+    }
+    const subject = args.subject.trim();
+    const location = args.location.trim();
+    if (subject.length === 0 || location.length === 0) {
+      throw new Error("Subject and location are required");
+    }
+    if (
+      !Number.isFinite(args.startAt) ||
+      args.startAt < Date.now() - 60_000
+    ) {
+      throw new Error("Pick a future time");
+    }
+    if (
+      !Number.isInteger(args.durationMin) ||
+      args.durationMin < 15 ||
+      args.durationMin > 240
+    ) {
+      throw new Error("Invalid duration");
+    }
+    const profile = await ctx.db
+      .query("tutorProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+    const isGys = profile?.acceptsGys === true;
+    const price = isGys ? 0 : Math.round(args.price);
+    if (!isGys && (!Number.isFinite(price) || price < 0 || price > 20_000)) {
+      throw new Error("Invalid price");
+    }
+
+    const appointmentId = await ctx.db.insert("appointments", {
+      matchId: args.matchId,
+      studentId: match.studentId,
+      tutorId: match.tutorId,
+      startAt: args.startAt,
+      durationMin: args.durationMin,
+      subject,
+      location,
+      price,
+      status: "proposed",
+    });
+
+    const locale = user.locale;
+    const body =
+      locale === "th"
+        ? `นัดเรียน ${subject} ${args.durationMin} นาที`
+        : `${subject} class · ${args.durationMin} min`;
+
+    await ctx.db.insert("messages", {
+      matchId: args.matchId,
+      senderId: userId,
+      type: "appointment_proposal",
+      body,
+      appointmentId,
+    });
+
+    const student = await ctx.db.get("users", match.studentId);
+    const studentLocale = student?.locale ?? locale;
+    await insertNotification(ctx, {
+      userId: match.studentId,
+      type: "appointment_proposed",
+      title:
+        studentLocale === "th" ? "มีนัดเรียนใหม่" : "New class proposal",
+      body,
+      link: `/student/chat/${args.matchId}`,
+    });
+
+    return appointmentId;
+  },
 });
 
 export const listMine = query({

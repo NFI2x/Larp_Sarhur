@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { PageLoading } from "@/components/ui/PageLoading";
 import { MatchModal } from "@/components/swipe/MatchModal";
 import { SwipeDeck } from "@/components/swipe/SwipeDeck";
 import { useI18n } from "@/lib/i18n";
-import { tagLabel } from "@/lib/tags";
+import { tagLabel, withoutGys } from "@/lib/tags";
 
 export default function DiscoverPage() {
   const { t } = useI18n();
@@ -39,7 +40,9 @@ export default function DiscoverPage() {
         <h1 className="text-xl font-bold">{t.appName}</h1>
         {me?.interestTags && me.interestTags.length > 0 ? (
           <p className="mt-1 text-xs text-zinc-500">
-            {me.interestTags.map((tag) => tagLabel(t, tag)).join(" · ")}
+            {withoutGys(me.interestTags)
+              .map((tag) => tagLabel(t, tag))
+              .join(" · ")}
           </p>
         ) : null}
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1 text-sm">
@@ -85,9 +88,7 @@ export default function DiscoverPage() {
         </div>
       </header>
       {tutors === undefined ? (
-        <div className="grid flex-1 place-items-center text-zinc-500">
-          {t.loading}
-        </div>
+        <PageLoading />
       ) : (
         <SwipeDeck
           tutors={tutors}

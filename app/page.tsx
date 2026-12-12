@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { useI18n } from "@/lib/i18n";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Home() {
   const router = useRouter();
@@ -14,8 +14,6 @@ export default function Home() {
     api.tutors.mine,
     isAuthenticated && user?.role === "tutor" ? {} : "skip",
   );
-  const { t } = useI18n();
-
   useEffect(() => {
     if (isLoading) return;
     if (!isAuthenticated) {
@@ -36,6 +34,6 @@ export default function Home() {
   }, [isAuthenticated, isLoading, router, tutorProfile, user]);
 
   return (
-    <div className="grid flex-1 place-items-center text-zinc-500">{t.loading}</div>
+    <PageLoading />
   );
 }

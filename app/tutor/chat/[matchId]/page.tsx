@@ -15,6 +15,7 @@ export default function TutorChatPage({
       matchId={matchId as Id<"matches">}
       backHref="/tutor/matches"
       allowHomework={false}
+      allowPropose
     />
   );
 }

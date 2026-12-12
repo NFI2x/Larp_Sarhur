@@ -1,11 +1,11 @@
-import {
-  GYS_TAG,
-  STUDENT_TAGS,
-  SUBJECT_TAGS,
-} from "@/convex/lib/constants";
+import { GYS_TAG, STUDENT_TAGS, SUBJECT_TAGS } from "@/convex/lib/constants";
 import type { Messages } from "@/lib/i18n";
 
 export { GYS_TAG, STUDENT_TAGS, SUBJECT_TAGS };
+
+export function withoutGys(tags: string[]): string[] {
+  return tags.filter((tag) => tag !== GYS_TAG);
+}
 
 const LABEL_KEYS = {
   Math: "tagMath",

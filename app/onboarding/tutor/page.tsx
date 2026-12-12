@@ -29,7 +29,7 @@ export default function TutorOnboardingPage() {
     if (mine) {
       setDisplayName(mine.displayName);
       setSubjects(mine.subjects);
-      setPrice(String(mine.pricePerHour));
+      setPrice(String(mine.acceptsGys ? 450 : mine.pricePerHour));
       setMode(mine.teachingMode);
       setAcceptsGys(mine.acceptsGys);
       setBio(mine.bio);
@@ -58,7 +58,7 @@ export default function TutorOnboardingPage() {
       await upsert({
         displayName,
         subjects,
-        pricePerHour: Number(price),
+        pricePerHour: acceptsGys ? 0 : Number(price),
         bio,
         teachingMode: mode,
         acceptsGys,
@@ -93,19 +93,37 @@ export default function TutorOnboardingPage() {
             onToggle={toggle}
           />
         </div>
-        <label className="block text-sm">
-          {t.yourRate}
+        <label className="flex items-start gap-3 rounded-2xl bg-white p-4 text-sm">
           <input
-            type="number"
-            min={50}
-            max={5000}
-            step={50}
-            className="mt-1 w-full rounded-2xl bg-white px-4 py-3"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            required
+            type="checkbox"
+            className="mt-1"
+            checked={acceptsGys}
+            onChange={(e) => {
+              const on = e.target.checked;
+              setAcceptsGys(on);
+              if (!on && (price === "0" || price === "")) setPrice("450");
+            }}
           />
+          <span>
+            <span className="font-medium">{t.acceptsGys}</span>
+            <span className="mt-1 block text-zinc-500">{t.acceptsGysHint}</span>
+          </span>
         </label>
+        {acceptsGys ? null : (
+          <label className="block text-sm">
+            {t.yourRate}
+            <input
+              type="number"
+              min={50}
+              max={5000}
+              step={50}
+              className="mt-1 w-full rounded-2xl bg-white px-4 py-3"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              required
+            />
+          </label>
+        )}
         <label className="block text-sm">
           {t.anyMode}
           <select
@@ -119,18 +137,6 @@ export default function TutorOnboardingPage() {
             <option value="onsite">{t.onsite}</option>
             <option value="both">{t.both}</option>
           </select>
-        </label>
-        <label className="flex items-start gap-3 rounded-2xl bg-white p-4 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={acceptsGys}
-            onChange={(e) => setAcceptsGys(e.target.checked)}
-          />
-          <span>
-            <span className="font-medium">{t.acceptsGys}</span>
-            <span className="mt-1 block text-zinc-500">{t.acceptsGysHint}</span>
-          </span>
         </label>
         <label className="block text-sm">
           {t.bio}

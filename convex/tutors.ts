@@ -52,11 +52,15 @@ export const listDiscover = query({
       if (profile.userId === userId) continue;
       if (swiped.has(profile.userId)) continue;
       const acceptsGys = profile.acceptsGys === true;
-      if (!tutorMatchesTags(profile.subjects, acceptsGys, interestTags)) {
+      if (!tutorMatchesTags(profile.subjects, interestTags)) {
         continue;
       }
       if (args.subject && !profile.subjects.includes(args.subject)) continue;
-      if (args.maxPrice !== undefined && profile.pricePerHour > args.maxPrice) {
+      if (
+        args.maxPrice !== undefined &&
+        !acceptsGys &&
+        profile.pricePerHour > args.maxPrice
+      ) {
         continue;
       }
       if (
@@ -75,7 +79,7 @@ export const listDiscover = query({
         displayName: tutor.displayName,
         subjects: profile.subjects,
         levels: profile.levels,
-        pricePerHour: profile.pricePerHour,
+        pricePerHour: acceptsGys ? 0 : profile.pricePerHour,
         rating: profile.rating,
         bio: profile.bio,
         teachingMode: profile.teachingMode,
@@ -124,6 +128,7 @@ const mineValidator = v.union(
     teachingMode: teachingModeValidator,
     acceptsGys: v.boolean(),
     isOnline: v.boolean(),
+    accumulatedMinutes: v.number(),
   }),
 );
 
@@ -137,14 +142,24 @@ export const mine = query({
       .withIndex("by_userId", (q) => q.eq("userId", userId))
       .unique();
     if (profile === null) return null;
+    const acceptsGys = profile.acceptsGys === true;
+    const classes = await ctx.db
+      .query("appointments")
+      .withIndex("by_tutor", (q) => q.eq("tutorId", userId))
+      .take(200);
+    let accumulatedMinutes = 0;
+    for (const row of classes) {
+      if (row.status === "accepted") accumulatedMinutes += row.durationMin;
+    }
     return {
       displayName: user.displayName,
       subjects: profile.subjects,
-      pricePerHour: profile.pricePerHour,
+      pricePerHour: acceptsGys ? 0 : profile.pricePerHour,
       bio: profile.bio,
       teachingMode: profile.teachingMode,
-      acceptsGys: profile.acceptsGys === true,
+      acceptsGys,
       isOnline: profile.isOnline,
+      accumulatedMinutes,
     };
   },
 });
@@ -166,10 +181,14 @@ export const upsertMine = mutation({
     if (subjects.length === 0) {
       throw new Error("Pick at least one subject");
     }
+    const pricePerHour = args.acceptsGys
+      ? 0
+      : Math.round(args.pricePerHour);
     if (
-      !Number.isFinite(args.pricePerHour) ||
-      args.pricePerHour < 50 ||
-      args.pricePerHour > 5000
+      !args.acceptsGys &&
+      (!Number.isFinite(pricePerHour) ||
+        pricePerHour < 50 ||
+        pricePerHour > 5000)
     ) {
       throw new Error("Invalid hourly rate");
     }
@@ -185,7 +204,7 @@ export const upsertMine = mutation({
     const fields = {
       subjects,
       levels: ["All"],
-      pricePerHour: Math.round(args.pricePerHour),
+      pricePerHour,
       bio: args.bio.trim(),
       teachingMode: args.teachingMode,
       acceptsGys: args.acceptsGys,

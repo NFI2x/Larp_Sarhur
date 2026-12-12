@@ -19,3 +19,4 @@ TODOs.md
 .env.local
 .vercel
 tsconfig.tsbuildinfo
+.env*

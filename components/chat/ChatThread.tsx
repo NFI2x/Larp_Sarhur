@@ -1,26 +1,43 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
-import { Camera } from "lucide-react";
+import { CalendarPlus, Camera } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { ProposalCard } from "@/components/chat/ProposalCard";
+import { PageLoading } from "@/components/ui/PageLoading";
 import { formatTime } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
+
+function toLocalInput(ms: number) {
+  const d = new Date(ms);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function defaultStartLocal() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(18, 0, 0, 0);
+  return toLocalInput(d.getTime());
+}
 
 export function ChatThread({
   matchId,
   backHref,
   allowHomework,
+  allowPropose = false,
 }: {
   matchId: Id<"matches">;
   backHref: string;
   allowHomework: boolean;
+  allowPropose?: boolean;
 }) {
   const { t, locale } = useI18n();
   const match = useQuery(api.matches.get, { matchId });
+  const profile = useQuery(api.tutors.mine, allowPropose ? {} : "skip");
   const typing = useQuery(api.messages.typingIndicator, { matchId });
   const { results, status, loadMore } = usePaginatedQuery(
     api.messages.list,
@@ -29,13 +46,39 @@ export function ChatThread({
   );
   const send = useMutation(api.messages.send);
   const sendHomework = useMutation(api.messages.sendHomework);
+  const propose = useMutation(api.appointments.propose);
   const generateUploadUrl = useMutation(api.messages.generateUploadUrl);
   const markRead = useMutation(api.messages.markRead);
   const setTyping = useMutation(api.messages.setTyping);
   const [text, setText] = useState("");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPropose, setShowPropose] = useState(false);
+  const [proposing, setProposing] = useState(false);
+  const [startLocal, setStartLocal] = useState(defaultStartLocal);
+  const [durationMin, setDurationMin] = useState("60");
+  const [subject, setSubject] = useState("");
+  const [location, setLocation] = useState("https://meet.tiwder.demo");
+  const [price, setPrice] = useState("450");
   const photoInput = useRef<HTMLInputElement>(null);
+
+  const subjectOptions = useMemo(() => {
+    const fromProfile = profile?.subjects ?? [];
+    const fromMatch = match?.subjects ?? [];
+    return [...new Set([...fromProfile, ...fromMatch])];
+  }, [match?.subjects, profile?.subjects]);
+
+  useEffect(() => {
+    if (subject === "" && subjectOptions[0]) {
+      setSubject(subjectOptions[0]);
+    }
+  }, [subject, subjectOptions]);
+
+  useEffect(() => {
+    if (profile) {
+      setPrice(String(profile.pricePerHour));
+    }
+  }, [profile]);
 
   useEffect(() => {
     void markRead({ matchId });
@@ -51,6 +94,33 @@ export function ChatThread({
     setText("");
     await send({ matchId, body });
     await setTyping({ matchId, typing: false });
+  }
+
+  async function onPropose(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canChat) return;
+    const startAt = new Date(startLocal).getTime();
+    if (!Number.isFinite(startAt) || startAt < Date.now()) {
+      setError(t.futureTime);
+      return;
+    }
+    setProposing(true);
+    setError(null);
+    try {
+      await propose({
+        matchId,
+        startAt,
+        durationMin: Number(durationMin),
+        subject: subject.trim(),
+        location: location.trim(),
+        price: profile?.acceptsGys ? 0 : Number(price),
+      });
+      setShowPropose(false);
+    } catch {
+      setError(t.errorGeneric);
+    } finally {
+      setProposing(false);
+    }
   }
 
   async function onPickPhoto(file: File) {
@@ -80,6 +150,10 @@ export function ChatThread({
       setUploading(false);
       if (photoInput.current) photoInput.current.value = "";
     }
+  }
+
+  if (match === undefined) {
+    return <PageLoading />;
   }
 
   return (
@@ -147,6 +221,98 @@ export function ChatThread({
         ))}
       </div>
       {error ? <p className="px-3 text-xs text-red-500">{error}</p> : null}
+      {allowPropose && showPropose ? (
+        <form
+          onSubmit={(e) => void onPropose(e)}
+          className="space-y-2 border-t border-rose-100 bg-white p-3"
+        >
+          <p className="text-sm font-semibold">{t.proposeClass}</p>
+          <label className="block text-xs text-zinc-500">
+            {t.when}
+            <input
+              type="datetime-local"
+              className="mt-1 w-full rounded-xl bg-[var(--cream)] px-3 py-2 text-sm text-zinc-900"
+              value={startLocal}
+              onChange={(e) => setStartLocal(e.target.value)}
+              required
+            />
+          </label>
+          <label className="block text-xs text-zinc-500">
+            {t.subject}
+            {subjectOptions.length > 0 ? (
+              <select
+                className="mt-1 w-full rounded-xl bg-[var(--cream)] px-3 py-2 text-sm text-zinc-900"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+              >
+                {subjectOptions.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className="mt-1 w-full rounded-xl bg-[var(--cream)] px-3 py-2 text-sm text-zinc-900"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                required
+              />
+            )}
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-xs text-zinc-500">
+              {t.duration}
+              <input
+                type="number"
+                min={15}
+                max={240}
+                step={15}
+                className="mt-1 w-full rounded-xl bg-[var(--cream)] px-3 py-2 text-sm text-zinc-900"
+                value={durationMin}
+                onChange={(e) => setDurationMin(e.target.value)}
+                required
+              />
+            </label>
+            {profile?.acceptsGys ? (
+              <p className="rounded-xl bg-[var(--cream)] px-3 py-2 text-sm font-medium text-emerald-700">
+                {t.free}
+              </p>
+            ) : (
+              <label className="block text-xs text-zinc-500">
+                {t.price}
+                <input
+                  type="number"
+                  min={0}
+                  max={20000}
+                  step={50}
+                  className="mt-1 w-full rounded-xl bg-[var(--cream)] px-3 py-2 text-sm text-zinc-900"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+          </div>
+          <label className="block text-xs text-zinc-500">
+            {t.where}
+            <input
+              className="mt-1 w-full rounded-xl bg-[var(--cream)] px-3 py-2 text-sm text-zinc-900"
+              placeholder={t.locationPlaceholder}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              required
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={proposing || !canChat}
+            className="w-full rounded-full bg-[var(--rose)] py-3 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {t.sendProposal}
+          </button>
+        </form>
+      ) : null}
       <form
         onSubmit={(e) => void onSend(e)}
         className="flex gap-2 border-t border-rose-100 bg-white p-3"
@@ -176,6 +342,17 @@ export function ChatThread({
               <Camera className="h-5 w-5" />
             </button>
           </>
+        ) : null}
+        {allowPropose ? (
+          <button
+            type="button"
+            className="rounded-full bg-[var(--cream)] p-3 text-[var(--rose)] disabled:opacity-50"
+            aria-label={t.sendProposal}
+            disabled={!canChat}
+            onClick={() => setShowPropose((open) => !open)}
+          >
+            <CalendarPlus className="h-5 w-5" />
+          </button>
         ) : null}
         <input
           aria-label={t.typeMessage}

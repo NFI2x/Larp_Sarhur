@@ -56,9 +56,9 @@ export function TutorCard({ tutor }: { tutor: TutorCardData }) {
             {tutor.rating.toFixed(1)}
           </span>
           <span className="font-semibold text-[var(--rose)]">
-            {formatMoney(locale, tutor.pricePerHour)}
-            {t.perHour}
-            {tutor.acceptsGys ? ` · ${t.gysBadge}` : ""}
+            {tutor.acceptsGys
+              ? t.free
+              : `${formatMoney(locale, tutor.pricePerHour)}${t.perHour}`}
           </span>
         </div>
         <p className="text-sm text-zinc-600">

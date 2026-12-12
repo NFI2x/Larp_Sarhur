@@ -106,6 +106,7 @@ export default defineSchema(
       reminderJobId: v.optional(v.id("_scheduled_functions")),
     })
       .index("by_student", ["studentId"])
+      .index("by_tutor", ["tutorId"])
       .index("by_match", ["matchId"]),
 
     notifications: defineTable({

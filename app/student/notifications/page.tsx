@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { PageLoading } from "@/components/ui/PageLoading";
 import { requestBrowserNotifications } from "@/lib/browserNotifications";
 import { useI18n } from "@/lib/i18n";
 
@@ -55,7 +56,7 @@ export default function NotificationsPage() {
         </div>
       ) : null}
       {notes === undefined ? (
-        <p className="mt-8 text-zinc-500">{t.loading}</p>
+        <PageLoading />
       ) : notes.length === 0 ? (
         <p className="mt-8 text-zinc-500">{t.noNotifications}</p>
       ) : (

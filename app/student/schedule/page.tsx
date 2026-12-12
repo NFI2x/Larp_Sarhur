@@ -2,6 +2,7 @@
 
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { PageLoading } from "@/components/ui/PageLoading";
 import { formatDateTime } from "@/lib/dates";
 import { formatMoney, useI18n } from "@/lib/i18n";
 
@@ -13,7 +14,7 @@ export default function SchedulePage() {
     <main className="flex-1 px-4 py-4">
       <h1 className="text-xl font-bold">{t.schedule}</h1>
       {appointments === undefined ? (
-        <p className="mt-8 text-zinc-500">{t.loading}</p>
+        <PageLoading />
       ) : appointments.length === 0 ? (
         <p className="mt-8 text-zinc-500">{t.noAppointments}</p>
       ) : (
@@ -24,7 +25,8 @@ export default function SchedulePage() {
               <p className="text-sm text-zinc-600">{a.subject}</p>
               <p className="mt-1 text-sm">{formatDateTime(locale, a.startAt)}</p>
               <p className="text-sm">
-                {a.durationMin} {t.minutes} · {formatMoney(locale, a.price)}
+                {a.durationMin} {t.minutes} ·{" "}
+                {a.price === 0 ? t.free : formatMoney(locale, a.price)}
               </p>
               <p className="mt-2 text-xs uppercase tracking-wide text-[var(--rose)]">
                 {a.status === "proposed"

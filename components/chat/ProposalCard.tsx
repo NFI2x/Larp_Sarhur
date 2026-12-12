@@ -8,9 +8,8 @@ import { formatMoney, useI18n } from "@/lib/i18n";
 
 export function ProposalCard({ appointmentId }: { appointmentId: Id<"appointments"> }) {
   const { t, locale } = useI18n();
-  const appointments = useQuery(api.appointments.listMine);
+  const appt = useQuery(api.appointments.get, { appointmentId });
   const respond = useMutation(api.appointments.respond);
-  const appt = appointments?.find((a) => a._id === appointmentId);
   if (!appt) return null;
 
   return (
@@ -39,10 +38,12 @@ export function ProposalCard({ appointmentId }: { appointmentId: Id<"appointment
         </div>
         <div className="flex justify-between gap-3">
           <dt className="text-zinc-500">{t.price}</dt>
-          <dd>{formatMoney(locale, appt.price)}</dd>
+          <dd>
+            {appt.price === 0 ? t.free : formatMoney(locale, appt.price)}
+          </dd>
         </div>
       </dl>
-      {appt.status === "proposed" ? (
+      {appt.status === "proposed" && appt.canRespond ? (
         <div className="mt-3 flex gap-2">
           <button
             type="button"
@@ -69,7 +70,9 @@ export function ProposalCard({ appointmentId }: { appointmentId: Id<"appointment
             ? t.statusAccepted
             : appt.status === "declined"
               ? t.statusDeclined
-              : t.statusCancelled}
+              : appt.status === "cancelled"
+                ? t.statusCancelled
+                : t.statusProposed}
         </p>
       )}
     </div>

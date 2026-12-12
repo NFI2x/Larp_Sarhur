@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireMatchMember, requireRole, requireUser } from "./lib/auth";
+import { withoutGys } from "./lib/tags";
 import { insertNotification } from "./notifications";
 import { matchStatusValidator, teachingModeValidator } from "./schema";
 
@@ -52,7 +53,7 @@ export const listMine = query({
         displayName: other?.displayName ?? (isTutor ? "Student" : "Tutor"),
         photoUrl: isTutor ? null : (profile?.photoUrl ?? null),
         subjects: isTutor
-          ? (other?.interestTags ?? [])
+          ? withoutGys(other?.interestTags ?? [])
           : (profile?.subjects ?? []),
         lastMessage: last[0]?.body ?? null,
         lastMessageAt: last[0]?._creationTime ?? null,
@@ -85,7 +86,7 @@ export const listInterested = query({
       items.push({
         matchId: match._id,
         displayName: student?.displayName ?? "Student",
-        interestTags: student?.interestTags ?? [],
+        interestTags: withoutGys(student?.interestTags ?? []),
       });
     }
     return items;
@@ -168,7 +169,7 @@ export const get = query({
       displayName: other?.displayName ?? (viewingAsTutor ? "Student" : "Tutor"),
       photoUrl: viewingAsTutor ? null : (profile?.photoUrl ?? null),
       subjects: viewingAsTutor
-        ? (other?.interestTags ?? [])
+        ? withoutGys(other?.interestTags ?? [])
         : (profile?.subjects ?? []),
       teachingMode: profile?.teachingMode ?? null,
       isOnline: profile?.isOnline ?? false,

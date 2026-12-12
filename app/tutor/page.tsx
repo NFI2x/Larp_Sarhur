@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { PageLoading } from "@/components/ui/PageLoading";
 import { formatMoney, useI18n } from "@/lib/i18n";
 import { tagLabel } from "@/lib/tags";
 
@@ -14,7 +15,7 @@ export default function TutorHomePage() {
     <main className="flex flex-1 flex-col px-4 py-4">
       <h1 className="text-xl font-bold">{t.yourProfile}</h1>
       {mine === undefined ? (
-        <p className="mt-4 text-zinc-500">{t.loading}</p>
+        <PageLoading />
       ) : mine === null ? (
         <Link
           href="/onboarding/tutor"
@@ -28,13 +29,23 @@ export default function TutorHomePage() {
           <p className="text-sm text-zinc-500">
             {mine.subjects.map((s) => tagLabel(t, s)).join(" · ")}
           </p>
-          <p className="font-semibold text-[var(--rose)]">
-            {formatMoney(locale, mine.pricePerHour)}
-            {t.perHour}
-          </p>
           {mine.acceptsGys ? (
             <p className="text-sm font-medium text-emerald-700">{t.gysBadge}</p>
-          ) : null}
+          ) : (
+            <p className="font-semibold text-[var(--rose)]">
+              {formatMoney(locale, mine.pricePerHour)}
+              {t.perHour}
+            </p>
+          )}
+          <p className="text-sm text-zinc-600">
+            {t.accumulatedHours}:{" "}
+            <span className="font-semibold text-zinc-900">
+              {(mine.accumulatedMinutes / 60).toLocaleString(locale, {
+                maximumFractionDigits: 1,
+              })}{" "}
+              {t.hoursUnit}
+            </span>
+          </p>
           {mine.bio ? <p className="text-sm text-zinc-700">{mine.bio}</p> : null}
           <Link
             href="/onboarding/tutor"

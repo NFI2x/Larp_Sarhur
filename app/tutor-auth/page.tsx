@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSignUpWithUsernamePassword } from "@convex-dev/auth/methods/username-password/react";
+import {
+  useSignInWithUsernamePassword,
+  useSignUpWithUsernamePassword,
+} from "@convex-dev/auth/methods/username-password/react";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/lib/i18n";
@@ -11,15 +13,26 @@ import { useI18n } from "@/lib/i18n";
 export default function TutorAuthPage() {
   const { t, locale } = useI18n();
   const router = useRouter();
-  const { signUp, pending } = useSignUpWithUsernamePassword(api.auth);
+  const { signUp, pending: signingUp } = useSignUpWithUsernamePassword(
+    api.auth,
+  );
+  const { signIn, pending: signingIn } = useSignInWithUsernamePassword(
+    api.auth,
+  );
   const complete = useMutation(api.users.completeOnboarding);
+  const claimRole = useMutation(api.users.claimRole);
+  const [mode, setMode] = useState<"in" | "up">("in");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const pending = signingUp || signingIn;
 
   async function asGuest() {
     setError(null);
-    const username = `guest_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
-    const password = `${crypto.randomUUID()}Aa!`;
-    const result = await signUp({ username, password });
+    const guestUser = `guest_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
+    const guestPass = `${crypto.randomUUID()}Aa!`;
+    const result = await signUp({ username: guestUser, password: guestPass });
     if (result.status !== "complete") {
       setError(t.errorGeneric);
       return;
@@ -31,6 +44,37 @@ export default function TutorAuthPage() {
       displayName: t.guestTutorName,
     });
     router.replace("/onboarding/tutor");
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (mode === "up") {
+      const result = await signUp({ username, password });
+      if (result.status !== "complete") {
+        setError(
+          result.userError.error === "PASSWORD_TOO_SHORT"
+            ? t.passwordRule
+            : t.errorGeneric,
+        );
+        return;
+      }
+      await complete({
+        role: "tutor",
+        isGuest: false,
+        locale,
+        displayName: displayName || username,
+      });
+      router.replace("/onboarding/tutor");
+      return;
+    }
+    const result = await signIn({ username, password });
+    if (result.status !== "complete") {
+      setError(t.errorGeneric);
+      return;
+    }
+    await claimRole({ role: "tutor" });
+    router.replace("/");
   }
 
   return (
@@ -49,18 +93,69 @@ export default function TutorAuthPage() {
         >
           {t.continueGuest}
         </button>
-        <Link
-          href="/signup"
-          className="block w-full rounded-full bg-white py-4 text-center font-semibold"
-        >
-          {t.signUp}
-        </Link>
-        <Link
-          href="/signin"
-          className="block w-full py-2 text-center text-sm text-zinc-500"
-        >
-          {t.signIn}
-        </Link>
+        <div className="flex rounded-full bg-white p-1 text-sm font-semibold">
+          <button
+            type="button"
+            className={`flex-1 rounded-full py-2 ${
+              mode === "in" ? "bg-[var(--ink)] text-white" : "text-zinc-500"
+            }`}
+            onClick={() => setMode("in")}
+          >
+            {t.signIn}
+          </button>
+          <button
+            type="button"
+            className={`flex-1 rounded-full py-2 ${
+              mode === "up" ? "bg-[var(--ink)] text-white" : "text-zinc-500"
+            }`}
+            onClick={() => setMode("up")}
+          >
+            {t.signUp}
+          </button>
+        </div>
+        <form className="space-y-3" onSubmit={(e) => void onSubmit(e)}>
+          {mode === "up" ? (
+            <label className="block text-sm">
+              {t.displayName}
+              <input
+                className="mt-1 w-full rounded-2xl bg-white px-4 py-3"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            </label>
+          ) : null}
+          <label className="block text-sm">
+            {t.username}
+            <input
+              id="username"
+              autoComplete="username"
+              className="mt-1 w-full rounded-2xl bg-white px-4 py-3"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
+          </label>
+          <label className="block text-sm">
+            {t.password}
+            <input
+              id="password"
+              type="password"
+              autoComplete={mode === "up" ? "new-password" : "current-password"}
+              className="mt-1 w-full rounded-2xl bg-white px-4 py-3"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={mode === "up" ? 10 : undefined}
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={pending}
+            className="w-full rounded-full bg-[var(--ink)] py-4 font-semibold text-white disabled:opacity-60"
+          >
+            {mode === "up" ? t.signUp : t.signIn}
+          </button>
+        </form>
       </div>
     </main>
   );
