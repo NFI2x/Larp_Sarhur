@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PageLoading } from "@/components/ui/PageLoading";
@@ -18,13 +18,20 @@ export default function DiscoverPage() {
   const [pendingMatch, setPendingMatch] = useState<Id<"matches"> | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
-  const me = useQuery(api.users.currentUser);
-  const subjects = useQuery(api.tutors.subjects) ?? [];
-  const tutors = useQuery(api.tutors.listDiscover, {
-    subject: subject || undefined,
-    maxPrice: maxPrice === "" ? undefined : maxPrice,
-    mode: mode || undefined,
-  });
+  const { isAuthenticated } = useConvexAuth();
+  const me = useQuery(api.users.currentUser, isAuthenticated ? {} : "skip");
+  const canSwipe = isAuthenticated && me?.role === "student";
+  const subjects = useQuery(api.tutors.subjects, canSwipe ? {} : "skip") ?? [];
+  const tutors = useQuery(
+    api.tutors.listDiscover,
+    canSwipe
+      ? {
+          subject: subject || undefined,
+          maxPrice: maxPrice === "" ? undefined : maxPrice,
+          mode: mode || undefined,
+        }
+      : "skip",
+  );
   const swipe = useMutation(api.swipes.swipe);
   const pending = useQuery(
     api.matches.watchPending,

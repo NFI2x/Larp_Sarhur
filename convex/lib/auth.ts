@@ -4,19 +4,26 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 type Ctx = QueryCtx | MutationCtx;
 
+export async function getAuthedUser(ctx: Ctx): Promise<{
+  userId: Id<"users">;
+  user: Doc<"users">;
+} | null> {
+  const userId = await getAuthUserId(ctx);
+  if (userId === null) return null;
+  const user = await ctx.db.get("users", userId);
+  if (user === null) return null;
+  return { userId, user };
+}
+
 export async function requireUser(ctx: Ctx): Promise<{
   userId: Id<"users">;
   user: Doc<"users">;
 }> {
-  const userId = await getAuthUserId(ctx);
-  if (userId === null) {
+  const result = await getAuthedUser(ctx);
+  if (result === null) {
     throw new Error("Not authenticated");
   }
-  const user = await ctx.db.get("users", userId);
-  if (user === null) {
-    throw new Error("User not found");
-  }
-  return { userId, user };
+  return result;
 }
 
 export async function requireRole(

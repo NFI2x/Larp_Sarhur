@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { requireUser } from "./lib/auth";
+import { getAuthedUser, requireUser } from "./lib/auth";
 import { notificationTypeValidator } from "./schema";
 
 export async function insertNotification(
@@ -41,7 +41,9 @@ export const listMine = query({
   args: {},
   returns: v.array(notificationDoc),
   handler: async (ctx) => {
-    const { userId } = await requireUser(ctx);
+    const authed = await getAuthedUser(ctx);
+    if (authed === null) return [];
+    const { userId } = authed;
     const rows = await ctx.db
       .query("notifications")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -55,7 +57,9 @@ export const unreadCount = query({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const { userId } = await requireUser(ctx);
+    const authed = await getAuthedUser(ctx);
+    if (authed === null) return 0;
+    const { userId } = authed;
     const unread = await ctx.db
       .query("notifications")
       .withIndex("by_user_unread", (q) =>

@@ -1,6 +1,11 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireMatchMember, requireRole, requireUser } from "./lib/auth";
+import {
+  getAuthedUser,
+  requireMatchMember,
+  requireRole,
+  requireUser,
+} from "./lib/auth";
 import { withoutGys } from "./lib/tags";
 import { insertNotification } from "./notifications";
 import { matchStatusValidator, teachingModeValidator } from "./schema";
@@ -74,7 +79,9 @@ export const listInterested = query({
   args: {},
   returns: v.array(interestedItem),
   handler: async (ctx) => {
-    const { userId } = await requireRole(ctx, "tutor");
+    const authed = await getAuthedUser(ctx);
+    if (authed === null || authed.user.role !== "tutor") return [];
+    const { userId } = authed;
     const matches = await ctx.db
       .query("matches")
       .withIndex("by_tutor", (q) => q.eq("tutorId", userId))

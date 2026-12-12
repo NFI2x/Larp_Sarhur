@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { requireRole, requireUser } from "./lib/auth";
+import { getAuthedUser, requireRole, requireUser } from "./lib/auth";
 import { SUBJECT_TAGS } from "./lib/constants";
 import { tutorMatchesTags } from "./lib/tags";
 import { teachingModeValidator } from "./schema";
@@ -28,7 +28,9 @@ export const listDiscover = query({
   },
   returns: v.array(tutorCardValidator),
   handler: async (ctx, args) => {
-    const { userId, user } = await requireRole(ctx, "student");
+    const authed = await getAuthedUser(ctx);
+    if (authed === null || authed.user.role !== "student") return [];
+    const { userId, user } = authed;
 
     const swipes = await ctx.db
       .query("swipes")
@@ -73,10 +75,12 @@ export const listDiscover = query({
       }
       const tutor = await ctx.db.get("users", profile.userId);
       if (tutor === null) continue;
+      if (tutor.role !== undefined && tutor.role !== "tutor") continue;
+      const displayName = (tutor.displayName ?? "").trim() || "Tutor";
       cards.push({
         tutorId: profile.userId,
         profileId: profile._id,
-        displayName: tutor.displayName,
+        displayName,
         subjects: profile.subjects,
         levels: profile.levels,
         pricePerHour: acceptsGys ? 0 : profile.pricePerHour,
@@ -101,7 +105,8 @@ export const subjects = query({
   args: {},
   returns: v.array(v.string()),
   handler: async (ctx) => {
-    await requireRole(ctx, "student");
+    const authed = await getAuthedUser(ctx);
+    if (authed === null || authed.user.role !== "student") return [];
     const demo = await ctx.db
       .query("tutorProfiles")
       .withIndex("by_isDemoBot", (q) => q.eq("isDemoBot", true))
