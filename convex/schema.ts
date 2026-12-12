@@ -18,6 +18,7 @@ export const teachingModeValidator = v.union(
 );
 export const messageTypeValidator = v.union(
   v.literal("text"),
+  v.literal("homework_photo"),
   v.literal("appointment_proposal"),
   v.literal("system"),
 );
@@ -85,6 +86,7 @@ export default defineSchema(
       senderId: v.id("users"),
       type: messageTypeValidator,
       body: v.string(),
+      storageId: v.optional(v.id("_storage")),
       appointmentId: v.optional(v.id("appointments")),
       readAt: v.optional(v.number()),
     }).index("by_match", ["matchId"]),

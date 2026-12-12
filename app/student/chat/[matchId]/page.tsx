@@ -1,8 +1,9 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { Camera } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { ProposalCard } from "@/components/chat/ProposalCard";
@@ -25,9 +26,14 @@ export default function ChatPage({
     { initialNumItems: 30 },
   );
   const send = useMutation(api.messages.send);
+  const sendHomework = useMutation(api.messages.sendHomework);
+  const generateUploadUrl = useMutation(api.messages.generateUploadUrl);
   const markRead = useMutation(api.messages.markRead);
   const setTyping = useMutation(api.messages.setTyping);
   const [text, setText] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     void markRead({ matchId: id });
@@ -42,6 +48,35 @@ export default function ChatPage({
     setText("");
     await send({ matchId: id, body });
     await setTyping({ matchId: id, typing: false });
+  }
+
+  async function onPickPhoto(file: File) {
+    setError(null);
+    if (file.size > 4 * 1024 * 1024) {
+      setError(t.photoTooLarge);
+      return;
+    }
+    setUploading(true);
+    try {
+      const postUrl = await generateUploadUrl();
+      const result = await fetch(postUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "image/jpeg" },
+        body: file,
+      });
+      if (!result.ok) {
+        throw new Error("upload failed");
+      }
+      const { storageId } = (await result.json()) as {
+        storageId: Id<"_storage">;
+      };
+      await sendHomework({ matchId: id, storageId });
+    } catch {
+      setError(t.errorGeneric);
+    } finally {
+      setUploading(false);
+      if (photoInput.current) photoInput.current.value = "";
+    }
   }
 
   return (
@@ -81,8 +116,20 @@ export default function ChatPage({
             >
               {m.type === "appointment_proposal" && m.appointmentId ? (
                 <ProposalCard appointmentId={m.appointmentId} />
+              ) : m.type === "homework_photo" ? (
+                <div>
+                  {m.imageUrl ? (
+                    <img
+                      src={m.imageUrl}
+                      alt={m.body}
+                      className="mb-1 max-h-56 w-full rounded-xl object-cover"
+                    />
+                  ) : (
+                    <p>{m.body}</p>
+                  )}
+                </div>
               ) : (
-                <p>{m.body}</p>
+                <p className="whitespace-pre-wrap">{m.body}</p>
               )}
               <p
                 className={`mt-1 text-[10px] ${
@@ -96,15 +143,41 @@ export default function ChatPage({
           </div>
         ))}
       </div>
+      {error ? (
+        <p className="px-3 text-xs text-red-500">{error}</p>
+      ) : null}
       <form
         onSubmit={(e) => void onSend(e)}
         className="flex gap-2 border-t border-rose-100 bg-white p-3"
       >
         <input
+          ref={photoInput}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          aria-label={t.sendPhoto}
+          disabled={uploading}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void onPickPhoto(file);
+          }}
+        />
+        <button
+          type="button"
+          className="rounded-full bg-[var(--cream)] p-3 text-[var(--rose)] disabled:opacity-50"
+          aria-label={t.sendPhoto}
+          disabled={uploading}
+          onClick={() => photoInput.current?.click()}
+        >
+          <Camera className="h-5 w-5" />
+        </button>
+        <input
           aria-label={t.typeMessage}
           className="flex-1 rounded-full bg-[var(--cream)] px-4 py-3"
-          placeholder={t.typeMessage}
+          placeholder={uploading ? t.sendingPhoto : t.typeMessage}
           value={text}
+          disabled={uploading}
           onChange={(e) => {
             setText(e.target.value);
             void setTyping({ matchId: id, typing: e.target.value.length > 0 });
@@ -112,7 +185,8 @@ export default function ChatPage({
         />
         <button
           type="submit"
-          className="rounded-full bg-[var(--rose)] px-4 py-3 font-semibold text-white"
+          className="rounded-full bg-[var(--rose)] px-4 py-3 font-semibold text-white disabled:opacity-50"
+          disabled={uploading}
         >
           {t.send}
         </button>

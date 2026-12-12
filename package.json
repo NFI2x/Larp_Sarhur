@@ -13,7 +13,9 @@
     "lint": "npm run typecheck && eslint convex --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
+    "@convex-dev/ai-sdk-provider": "^0.2.1",
     "@convex-dev/auth": "^2.1.0",
+    "ai": "^7.1.5",
     "convex": "^1.51.2",
     "framer-motion": "^15.0.2",
     "lucide-react": "^1.90.0",

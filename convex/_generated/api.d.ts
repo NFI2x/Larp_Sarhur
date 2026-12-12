@@ -10,6 +10,7 @@
 
 import type * as appointments from "../appointments.js";
 import type * as auth from "../auth.js";
+import type * as demo_homework from "../demo/homework.js";
 import type * as demo_reset from "../demo/reset.js";
 import type * as demo_tutorBot from "../demo/tutorBot.js";
 import type * as http from "../http.js";
@@ -33,6 +34,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   appointments: typeof appointments;
   auth: typeof auth;
+  "demo/homework": typeof demo_homework;
   "demo/reset": typeof demo_reset;
   "demo/tutorBot": typeof demo_tutorBot;
   http: typeof http;

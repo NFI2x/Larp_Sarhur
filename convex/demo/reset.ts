@@ -21,6 +21,9 @@ export const run = mutation({
         .withIndex("by_match", (q) => q.eq("matchId", match._id))
         .take(100);
       for (const m of messages) {
+        if (m.storageId !== undefined) {
+          await ctx.storage.delete(m.storageId);
+        }
         await ctx.db.delete("messages", m._id);
       }
       const typing = await ctx.db

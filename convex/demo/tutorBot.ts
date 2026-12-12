@@ -173,3 +173,47 @@ export const sendProposal = internalMutation({
     return null;
   },
 });
+
+export const saveHomeworkReply = internalMutation({
+  args: {
+    matchId: v.id("matches"),
+    body: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const match = await ctx.db.get("matches", args.matchId);
+    if (match === null || match.status !== "ACCEPTED") {
+      return null;
+    }
+    const profile = await ctx.db
+      .query("tutorProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", match.tutorId))
+      .unique();
+    if (profile === null || !profile.isDemoBot) return null;
+
+    await ctx.db.insert("messages", {
+      matchId: args.matchId,
+      senderId: match.tutorId,
+      type: "text",
+      body: args.body,
+    });
+
+    const typing = await ctx.db
+      .query("typing")
+      .withIndex("by_match_user", (q) =>
+        q.eq("matchId", args.matchId).eq("userId", match.tutorId),
+      )
+      .unique();
+    if (typing) await ctx.db.delete("typing", typing._id);
+
+    if (!match.botProposed) {
+      const proposalJob = await ctx.scheduler.runAfter(
+        2500,
+        internal.demo.tutorBot.sendProposal,
+        { matchId: args.matchId },
+      );
+      await trackJob(ctx, match.studentId, proposalJob);
+    }
+    return null;
+  },
+});

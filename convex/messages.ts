@@ -5,9 +5,11 @@ import { mutation, query } from "./_generated/server";
 import {
   DEMO_PROPOSAL_DELAY_MS,
   DEMO_REPLY_DELAY_MS,
+  HOMEWORK_ANALYZE_DELAY_MS,
+  HOMEWORK_MAX_BYTES,
   TYPING_TTL_MS,
 } from "./lib/constants";
-import { requireMatchMember } from "./lib/auth";
+import { requireMatchMember, requireUser } from "./lib/auth";
 import { trackJob } from "./lib/jobs";
 import { messageTypeValidator } from "./schema";
 
@@ -18,6 +20,8 @@ const messageDoc = v.object({
   senderId: v.id("users"),
   type: messageTypeValidator,
   body: v.string(),
+  storageId: v.optional(v.id("_storage")),
+  imageUrl: v.optional(v.string()),
   appointmentId: v.optional(v.id("appointments")),
   readAt: v.optional(v.number()),
   mine: v.boolean(),
@@ -55,10 +59,28 @@ export const list = query({
       .withIndex("by_match", (q) => q.eq("matchId", args.matchId))
       .order("desc")
       .paginate(args.paginationOpts);
+    const page = await Promise.all(
+      result.page.map(async (m) => {
+        const imageUrl =
+          m.storageId !== undefined
+            ? ((await ctx.storage.getUrl(m.storageId)) ?? undefined)
+            : undefined;
+        return { ...m, mine: m.senderId === userId, imageUrl };
+      }),
+    );
     return {
       ...result,
-      page: result.page.map((m) => ({ ...m, mine: m.senderId === userId })),
+      page,
     };
+  },
+});
+
+export const generateUploadUrl = mutation({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    await requireUser(ctx);
+    return await ctx.storage.generateUploadUrl();
   },
 });
 
@@ -105,6 +127,79 @@ export const send = mutation({
           await trackJob(ctx, match.studentId, proposalJob);
         }
       }
+    }
+
+    return messageId;
+  },
+});
+
+export const sendHomework = mutation({
+  args: {
+    matchId: v.id("matches"),
+    storageId: v.id("_storage"),
+  },
+  returns: v.id("messages"),
+  handler: async (ctx, args) => {
+    const { userId, user, match } = await requireMatchMember(ctx, args.matchId);
+    if (match.status !== "ACCEPTED") {
+      throw new Error("Match is not active");
+    }
+    if (userId !== match.studentId) {
+      throw new Error("Only the student can send homework");
+    }
+    const meta = await ctx.db.system.get("_storage", args.storageId);
+    if (meta === null) {
+      throw new Error("File not found");
+    }
+    if (meta.size > HOMEWORK_MAX_BYTES) {
+      throw new Error("Photo is too large");
+    }
+    const contentType = meta.contentType ?? "";
+    if (!contentType.startsWith("image/")) {
+      throw new Error("File must be an image");
+    }
+
+    const body = user.locale === "th" ? "รูปการบ้าน" : "Homework photo";
+    const messageId = await ctx.db.insert("messages", {
+      matchId: args.matchId,
+      senderId: userId,
+      type: "homework_photo",
+      body,
+      storageId: args.storageId,
+    });
+
+    const profile = await ctx.db
+      .query("tutorProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", match.tutorId))
+      .unique();
+    if (profile?.isDemoBot) {
+      const existingTyping = await ctx.db
+        .query("typing")
+        .withIndex("by_match_user", (q) =>
+          q.eq("matchId", args.matchId).eq("userId", match.tutorId),
+        )
+        .unique();
+      const expiresAt = Date.now() + 60_000;
+      if (existingTyping) {
+        await ctx.db.patch("typing", existingTyping._id, { expiresAt });
+      } else {
+        await ctx.db.insert("typing", {
+          matchId: args.matchId,
+          userId: match.tutorId,
+          expiresAt,
+        });
+      }
+      const analyzeJob = await ctx.scheduler.runAfter(
+        HOMEWORK_ANALYZE_DELAY_MS,
+        internal.demo.homework.analyze,
+        {
+          matchId: args.matchId,
+          storageId: args.storageId,
+          locale: user.locale,
+          subject: profile.subjects[0] ?? "this subject",
+        },
+      );
+      await trackJob(ctx, match.studentId, analyzeJob);
     }
 
     return messageId;
