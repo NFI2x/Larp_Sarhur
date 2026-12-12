@@ -7,6 +7,8 @@ import { useSignUpWithUsernamePassword } from "@convex-dev/auth/methods/username
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/lib/i18n";
+import { authErrorMessage } from "@/lib/authErrors";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function StudentAuthPage() {
   const { t, locale } = useI18n();
@@ -14,24 +16,35 @@ export default function StudentAuthPage() {
   const { signUp, pending } = useSignUpWithUsernamePassword(api.auth);
   const complete = useMutation(api.users.completeOnboarding);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function asGuest() {
     setError(null);
+    setBusy(true);
     const username = `guest_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
     const password = `${crypto.randomUUID()}Aa!`;
     const result = await signUp({ username, password });
     if (result.status !== "complete") {
-      setError(t.errorGeneric);
+      setError(authErrorMessage(t, result.userError.error));
+      setBusy(false);
       return;
     }
-    await complete({
-      role: "student",
-      isGuest: true,
-      locale,
-      displayName: t.guestName,
-    });
+    try {
+      await complete({
+        role: "student",
+        isGuest: true,
+        locale,
+        displayName: t.guestName,
+      });
+    } catch {
+      setError(t.errorGeneric);
+      setBusy(false);
+      return;
+    }
     router.replace("/onboarding/interests");
   }
+
+  if (busy || pending) return <PageLoading />;
 
   return (
     <main className="flex flex-1 flex-col justify-between px-6 py-10">

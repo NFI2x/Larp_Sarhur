@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useSignInWithUsernamePassword } from "@convex-dev/auth/methods/username-password/react";
 import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/lib/i18n";
+import { authErrorMessage } from "@/lib/authErrors";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function SignInPage() {
   const { t } = useI18n();
@@ -13,16 +15,21 @@ export default function SignInPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setBusy(true);
     const result = await signIn({ username, password });
     if (result.status !== "complete") {
-      setError(t.errorGeneric);
+      setError(authErrorMessage(t, result.userError.error));
+      setBusy(false);
       return;
     }
     router.replace("/");
   }
+
+  if (busy || pending) return <PageLoading />;
 
   return (
     <main className="flex flex-1 flex-col px-6 py-10">

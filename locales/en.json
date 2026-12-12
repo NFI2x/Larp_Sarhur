@@ -114,6 +114,7 @@
   "emptyInbox": "Pick a match to start chatting",
   "passwordRule": "Password must be at least 10 characters",
   "errorGeneric": "Something went wrong. Try again.",
+  "invalidCredentials": "Incorrect username or password.",
   "loading": "Loading…",
   "sendProposal": "Send class time",
   "proposeClass": "Propose a class",

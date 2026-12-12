@@ -74,7 +74,11 @@ export const claimRole = mutation({
   args: { role: roleValidator },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { userId, user } = await requireUser(ctx);
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return null;
+    const user = await ctx.db.get("users", userId);
+    if (user === null) return null;
+    if (user.role !== undefined) return null;
     const displayName =
       user.displayName.trim() ||
       (args.role === "tutor" ? "Tutor" : user.isGuest ? "Guest" : "Student");

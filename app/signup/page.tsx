@@ -6,6 +6,8 @@ import { useSignUpWithUsernamePassword } from "@convex-dev/auth/methods/username
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/lib/i18n";
+import { authErrorMessage } from "@/lib/authErrors";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function SignUpPage() {
   const { t, locale } = useI18n();
@@ -16,29 +18,34 @@ export default function SignUpPage() {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setBusy(true);
     const result = await signUp({ username, password });
     if (result.status !== "complete") {
-      switch (result.userError.error) {
-        case "PASSWORD_TOO_SHORT":
-          setError(t.passwordRule);
-          break;
-        default:
-          setError(t.errorGeneric);
-      }
+      setError(authErrorMessage(t, result.userError.error));
+      setBusy(false);
       return;
     }
-    await complete({
-      role: "student",
-      isGuest: false,
-      locale,
-      displayName: displayName || username,
-    });
+    try {
+      await complete({
+        role: "student",
+        isGuest: false,
+        locale,
+        displayName: displayName || username,
+      });
+    } catch {
+      setError(t.errorGeneric);
+      setBusy(false);
+      return;
+    }
     router.replace("/onboarding/interests");
   }
+
+  if (busy || pending) return <PageLoading />;
 
   return (
     <main className="flex flex-1 flex-col px-6 py-10">

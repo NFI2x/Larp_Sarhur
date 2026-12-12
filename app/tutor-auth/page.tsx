@@ -9,6 +9,8 @@ import {
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useI18n } from "@/lib/i18n";
+import { authErrorMessage } from "@/lib/authErrors";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function TutorAuthPage() {
   const { t, locale } = useI18n();
@@ -26,56 +28,76 @@ export default function TutorAuthPage() {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const pending = signingUp || signingIn;
 
   async function asGuest() {
     setError(null);
+    setBusy(true);
     const guestUser = `guest_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
     const guestPass = `${crypto.randomUUID()}Aa!`;
     const result = await signUp({ username: guestUser, password: guestPass });
     if (result.status !== "complete") {
-      setError(t.errorGeneric);
+      setError(authErrorMessage(t, result.userError.error));
+      setBusy(false);
       return;
     }
-    await complete({
-      role: "tutor",
-      isGuest: true,
-      locale,
-      displayName: t.guestTutorName,
-    });
+    try {
+      await complete({
+        role: "tutor",
+        isGuest: true,
+        locale,
+        displayName: t.guestTutorName,
+      });
+    } catch {
+      setError(t.errorGeneric);
+      setBusy(false);
+      return;
+    }
     router.replace("/onboarding/tutor");
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setBusy(true);
     if (mode === "up") {
       const result = await signUp({ username, password });
       if (result.status !== "complete") {
-        setError(
-          result.userError.error === "PASSWORD_TOO_SHORT"
-            ? t.passwordRule
-            : t.errorGeneric,
-        );
+        setError(authErrorMessage(t, result.userError.error));
+        setBusy(false);
         return;
       }
-      await complete({
-        role: "tutor",
-        isGuest: false,
-        locale,
-        displayName: displayName || username,
-      });
+      try {
+        await complete({
+          role: "tutor",
+          isGuest: false,
+          locale,
+          displayName: displayName || username,
+        });
+      } catch {
+        setError(t.errorGeneric);
+        setBusy(false);
+        return;
+      }
       router.replace("/onboarding/tutor");
       return;
     }
     const result = await signIn({ username, password });
     if (result.status !== "complete") {
-      setError(t.errorGeneric);
+      setError(authErrorMessage(t, result.userError.error));
+      setBusy(false);
       return;
     }
-    await claimRole({ role: "tutor" });
+    try {
+      await claimRole({ role: "tutor" });
+    } catch {
+      // Session is already established; home routes by the existing role.
+    }
     router.replace("/");
   }
+
+  if (busy || pending) return <PageLoading />;
 
   return (
     <main className="flex flex-1 flex-col justify-between px-6 py-10">
