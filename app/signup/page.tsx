@@ -37,7 +37,7 @@ export default function SignUpPage() {
       locale,
       displayName: displayName || username,
     });
-    router.replace("/student/discover");
+    router.replace("/onboarding/interests");
   }
 
   return (

@@ -1,6 +1,7 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
-import { requireMatchMember, requireRole } from "./lib/auth";
+import { mutation, query } from "./_generated/server";
+import { requireMatchMember, requireRole, requireUser } from "./lib/auth";
+import { insertNotification } from "./notifications";
 import { matchStatusValidator, teachingModeValidator } from "./schema";
 
 const matchListItem = v.object({
@@ -18,16 +19,23 @@ export const listMine = query({
   args: {},
   returns: v.array(matchListItem),
   handler: async (ctx) => {
-    const { userId } = await requireRole(ctx, "student");
-    const matches = await ctx.db
-      .query("matches")
-      .withIndex("by_student", (q) => q.eq("studentId", userId))
-      .take(50);
+    const { userId, user } = await requireUser(ctx);
+    const isTutor = user.role === "tutor";
+    const matches = isTutor
+      ? await ctx.db
+          .query("matches")
+          .withIndex("by_tutor", (q) => q.eq("tutorId", userId))
+          .take(50)
+      : await ctx.db
+          .query("matches")
+          .withIndex("by_student", (q) => q.eq("studentId", userId))
+          .take(50);
 
     const items = [];
     for (const match of matches) {
-      if (match.status !== "ACCEPTED") continue;
-      const tutor = await ctx.db.get("users", match.tutorId);
+      if (isTutor && match.status !== "ACCEPTED") continue;
+      const otherId = isTutor ? match.studentId : match.tutorId;
+      const other = await ctx.db.get("users", otherId);
       const profile = await ctx.db
         .query("tutorProfiles")
         .withIndex("by_userId", (q) => q.eq("userId", match.tutorId))
@@ -41,15 +49,89 @@ export const listMine = query({
         matchId: match._id,
         status: match.status,
         tutorId: match.tutorId,
-        displayName: tutor?.displayName ?? "Tutor",
-        photoUrl: profile?.photoUrl ?? null,
-        subjects: profile?.subjects ?? [],
+        displayName: other?.displayName ?? (isTutor ? "Student" : "Tutor"),
+        photoUrl: isTutor ? null : (profile?.photoUrl ?? null),
+        subjects: isTutor
+          ? (other?.interestTags ?? [])
+          : (profile?.subjects ?? []),
         lastMessage: last[0]?.body ?? null,
         lastMessageAt: last[0]?._creationTime ?? null,
       });
     }
     items.sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0));
     return items;
+  },
+});
+
+const interestedItem = v.object({
+  matchId: v.id("matches"),
+  displayName: v.string(),
+  interestTags: v.array(v.string()),
+});
+
+export const listInterested = query({
+  args: {},
+  returns: v.array(interestedItem),
+  handler: async (ctx) => {
+    const { userId } = await requireRole(ctx, "tutor");
+    const matches = await ctx.db
+      .query("matches")
+      .withIndex("by_tutor", (q) => q.eq("tutorId", userId))
+      .take(50);
+    const items = [];
+    for (const match of matches) {
+      if (match.status !== "PENDING") continue;
+      const student = await ctx.db.get("users", match.studentId);
+      items.push({
+        matchId: match._id,
+        displayName: student?.displayName ?? "Student",
+        interestTags: student?.interestTags ?? [],
+      });
+    }
+    return items;
+  },
+});
+
+export const accept = mutation({
+  args: { matchId: v.id("matches") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { userId } = await requireRole(ctx, "tutor");
+    const match = await ctx.db.get("matches", args.matchId);
+    if (match === null || match.tutorId !== userId) {
+      throw new Error("Forbidden");
+    }
+    if (match.status !== "PENDING") return null;
+    await ctx.db.patch("matches", args.matchId, { status: "ACCEPTED" });
+    const student = await ctx.db.get("users", match.studentId);
+    const tutor = await ctx.db.get("users", match.tutorId);
+    const locale = student?.locale ?? "en";
+    await insertNotification(ctx, {
+      userId: match.studentId,
+      type: "match",
+      title: locale === "th" ? "แมตช์แล้ว!" : "It's a Match!",
+      body:
+        locale === "th"
+          ? `คุณแมตช์กับ ${tutor?.displayName ?? "ติวเตอร์"} แล้ว`
+          : `You matched with ${tutor?.displayName ?? "a tutor"}`,
+      link: `/student/chat/${args.matchId}`,
+    });
+    return null;
+  },
+});
+
+export const decline = mutation({
+  args: { matchId: v.id("matches") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { userId } = await requireRole(ctx, "tutor");
+    const match = await ctx.db.get("matches", args.matchId);
+    if (match === null || match.tutorId !== userId) {
+      throw new Error("Forbidden");
+    }
+    if (match.status !== "PENDING") return null;
+    await ctx.db.delete("matches", args.matchId);
+    return null;
   },
 });
 
@@ -70,8 +152,10 @@ export const get = query({
     }),
   ),
   handler: async (ctx, args) => {
-    const { match } = await requireMatchMember(ctx, args.matchId);
-    const tutor = await ctx.db.get("users", match.tutorId);
+    const { userId, match } = await requireMatchMember(ctx, args.matchId);
+    const viewingAsTutor = userId === match.tutorId;
+    const otherId = viewingAsTutor ? match.studentId : match.tutorId;
+    const other = await ctx.db.get("users", otherId);
     const profile = await ctx.db
       .query("tutorProfiles")
       .withIndex("by_userId", (q) => q.eq("userId", match.tutorId))
@@ -81,9 +165,11 @@ export const get = query({
       status: match.status,
       studentId: match.studentId,
       tutorId: match.tutorId,
-      displayName: tutor?.displayName ?? "Tutor",
-      photoUrl: profile?.photoUrl ?? null,
-      subjects: profile?.subjects ?? [],
+      displayName: other?.displayName ?? (viewingAsTutor ? "Student" : "Tutor"),
+      photoUrl: viewingAsTutor ? null : (profile?.photoUrl ?? null),
+      subjects: viewingAsTutor
+        ? (other?.interestTags ?? [])
+        : (profile?.subjects ?? []),
       teachingMode: profile?.teachingMode ?? null,
       isOnline: profile?.isOnline ?? false,
     };

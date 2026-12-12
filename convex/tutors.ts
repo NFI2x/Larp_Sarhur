@@ -1,6 +1,8 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
-import { requireRole } from "./lib/auth";
+import { mutation, query } from "./_generated/server";
+import { requireRole, requireUser } from "./lib/auth";
+import { SUBJECT_TAGS } from "./lib/constants";
+import { tutorMatchesTags } from "./lib/tags";
 import { teachingModeValidator } from "./schema";
 
 const tutorCardValidator = v.object({
@@ -15,6 +17,7 @@ const tutorCardValidator = v.object({
   teachingMode: teachingModeValidator,
   photoUrl: v.union(v.string(), v.null()),
   isOnline: v.boolean(),
+  acceptsGys: v.boolean(),
 });
 
 export const listDiscover = query({
@@ -25,7 +28,7 @@ export const listDiscover = query({
   },
   returns: v.array(tutorCardValidator),
   handler: async (ctx, args) => {
-    const { userId } = await requireRole(ctx, "student");
+    const { userId, user } = await requireRole(ctx, "student");
 
     const swipes = await ctx.db
       .query("swipes")
@@ -33,14 +36,25 @@ export const listDiscover = query({
       .take(200);
     const swiped = new Set(swipes.map((s) => s.tutorId));
 
-    const profiles = await ctx.db
+    const demo = await ctx.db
       .query("tutorProfiles")
       .withIndex("by_isDemoBot", (q) => q.eq("isDemoBot", true))
       .take(20);
+    const live = await ctx.db
+      .query("tutorProfiles")
+      .withIndex("by_isDemoBot", (q) => q.eq("isDemoBot", false))
+      .take(20);
+    const profiles = [...demo, ...live];
+    const interestTags = user.interestTags ?? [];
 
     const cards = [];
     for (const profile of profiles) {
+      if (profile.userId === userId) continue;
       if (swiped.has(profile.userId)) continue;
+      const acceptsGys = profile.acceptsGys === true;
+      if (!tutorMatchesTags(profile.subjects, acceptsGys, interestTags)) {
+        continue;
+      }
       if (args.subject && !profile.subjects.includes(args.subject)) continue;
       if (args.maxPrice !== undefined && profile.pricePerHour > args.maxPrice) {
         continue;
@@ -67,6 +81,7 @@ export const listDiscover = query({
         teachingMode: profile.teachingMode,
         photoUrl: profile.photoUrl ?? null,
         isOnline: profile.isOnline,
+        acceptsGys,
       });
     }
     cards.sort((a, b) => {
@@ -83,14 +98,109 @@ export const subjects = query({
   returns: v.array(v.string()),
   handler: async (ctx) => {
     await requireRole(ctx, "student");
-    const profiles = await ctx.db
+    const demo = await ctx.db
       .query("tutorProfiles")
       .withIndex("by_isDemoBot", (q) => q.eq("isDemoBot", true))
       .take(20);
+    const live = await ctx.db
+      .query("tutorProfiles")
+      .withIndex("by_isDemoBot", (q) => q.eq("isDemoBot", false))
+      .take(20);
     const set = new Set<string>();
-    for (const p of profiles) {
+    for (const p of [...demo, ...live]) {
       for (const s of p.subjects) set.add(s);
     }
     return [...set].sort();
+  },
+});
+
+const mineValidator = v.union(
+  v.null(),
+  v.object({
+    displayName: v.string(),
+    subjects: v.array(v.string()),
+    pricePerHour: v.number(),
+    bio: v.string(),
+    teachingMode: teachingModeValidator,
+    acceptsGys: v.boolean(),
+    isOnline: v.boolean(),
+  }),
+);
+
+export const mine = query({
+  args: {},
+  returns: mineValidator,
+  handler: async (ctx) => {
+    const { userId, user } = await requireUser(ctx);
+    const profile = await ctx.db
+      .query("tutorProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+    if (profile === null) return null;
+    return {
+      displayName: user.displayName,
+      subjects: profile.subjects,
+      pricePerHour: profile.pricePerHour,
+      bio: profile.bio,
+      teachingMode: profile.teachingMode,
+      acceptsGys: profile.acceptsGys === true,
+      isOnline: profile.isOnline,
+    };
+  },
+});
+
+export const upsertMine = mutation({
+  args: {
+    displayName: v.string(),
+    subjects: v.array(v.string()),
+    pricePerHour: v.number(),
+    bio: v.string(),
+    teachingMode: teachingModeValidator,
+    acceptsGys: v.boolean(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { userId } = await requireRole(ctx, "tutor");
+    const allowed = new Set<string>(SUBJECT_TAGS);
+    const subjects = [...new Set(args.subjects)].filter((s) => allowed.has(s));
+    if (subjects.length === 0) {
+      throw new Error("Pick at least one subject");
+    }
+    if (
+      !Number.isFinite(args.pricePerHour) ||
+      args.pricePerHour < 50 ||
+      args.pricePerHour > 5000
+    ) {
+      throw new Error("Invalid hourly rate");
+    }
+    const displayName = args.displayName.trim();
+    if (displayName.length === 0) {
+      throw new Error("Display name required");
+    }
+    await ctx.db.patch("users", userId, { displayName });
+    const existing = await ctx.db
+      .query("tutorProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+    const fields = {
+      subjects,
+      levels: ["All"],
+      pricePerHour: Math.round(args.pricePerHour),
+      bio: args.bio.trim(),
+      teachingMode: args.teachingMode,
+      acceptsGys: args.acceptsGys,
+      isOnline: true,
+      isDemoBot: false,
+    };
+    if (existing) {
+      await ctx.db.patch("tutorProfiles", existing._id, fields);
+    } else {
+      await ctx.db.insert("tutorProfiles", {
+        userId,
+        rating: 5,
+        ...fields,
+      });
+    }
+    return null;
   },
 });

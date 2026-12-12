@@ -13,6 +13,7 @@ type SeedTutor = {
   teachingMode: "online" | "onsite" | "both";
   photoUrl: string;
   isOnline: boolean;
+  acceptsGys?: boolean;
 };
 
 const TUTORS: SeedTutor[] = [
@@ -27,6 +28,7 @@ const TUTORS: SeedTutor[] = [
     teachingMode: "both",
     photoUrl: "https://api.dicebear.com/9.x/adventurer/png?seed=Ploy&backgroundColor=ffd5dc",
     isOnline: true,
+    acceptsGys: true,
   },
   {
     displayName: "Kru Arm",
@@ -99,6 +101,7 @@ const TUTORS: SeedTutor[] = [
     teachingMode: "both",
     photoUrl: "https://api.dicebear.com/9.x/adventurer/png?seed=Golf&backgroundColor=b6e3f4",
     isOnline: true,
+    acceptsGys: true,
   },
   {
     displayName: "Kru Fern",
@@ -149,6 +152,7 @@ export const run = internalMutation({
           isDemoBot: true,
           photoUrl: tutor.photoUrl,
           isOnline: tutor.isOnline,
+          acceptsGys: tutor.acceptsGys === true,
         });
       } else {
         const userId = await ctx.db.insert("users", {
@@ -168,6 +172,7 @@ export const run = internalMutation({
           isDemoBot: true,
           photoUrl: tutor.photoUrl,
           isOnline: tutor.isOnline,
+          acceptsGys: tutor.acceptsGys === true,
         });
       }
     }

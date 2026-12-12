@@ -14,6 +14,7 @@ export type TutorCardData = {
   teachingMode: "online" | "onsite" | "both";
   photoUrl: string | null;
   isOnline: boolean;
+  acceptsGys: boolean;
 };
 
 export function TutorCard({ tutor }: { tutor: TutorCardData }) {
@@ -57,6 +58,7 @@ export function TutorCard({ tutor }: { tutor: TutorCardData }) {
           <span className="font-semibold text-[var(--rose)]">
             {formatMoney(locale, tutor.pricePerHour)}
             {t.perHour}
+            {tutor.acceptsGys ? ` · ${t.gysBadge}` : ""}
           </span>
         </div>
         <p className="text-sm text-zinc-600">

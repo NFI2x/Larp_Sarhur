@@ -4,6 +4,7 @@ import { mutation } from "./_generated/server";
 import { DEMO_ACCEPT_DELAY_MS } from "./lib/constants";
 import { requireRole } from "./lib/auth";
 import { trackJob } from "./lib/jobs";
+import { insertNotification } from "./notifications";
 import { swipeDirectionValidator } from "./schema";
 
 export const swipe = mutation({
@@ -71,12 +72,25 @@ export const swipe = mutation({
       botProposed: false,
     });
 
-    const jobId = await ctx.scheduler.runAfter(
-      DEMO_ACCEPT_DELAY_MS,
-      internal.demo.tutorBot.acceptMatch,
-      { matchId },
-    );
-    await trackJob(ctx, userId, jobId);
+    if (profile.isDemoBot) {
+      const jobId = await ctx.scheduler.runAfter(
+        DEMO_ACCEPT_DELAY_MS,
+        internal.demo.tutorBot.acceptMatch,
+        { matchId },
+      );
+      await trackJob(ctx, userId, jobId);
+    } else {
+      const student = await ctx.db.get("users", userId);
+      const tutor = await ctx.db.get("users", args.tutorId);
+      const locale = tutor?.locale ?? "th";
+      await insertNotification(ctx, {
+        userId: args.tutorId,
+        type: "match",
+        title: locale === "th" ? "มีนักเรียนสนใจคุณ" : "A student liked you",
+        body: student?.displayName ?? (locale === "th" ? "นักเรียน" : "Student"),
+        link: "/tutor/discover",
+      });
+    }
 
     return { matchId, status: "PENDING" as const };
   },

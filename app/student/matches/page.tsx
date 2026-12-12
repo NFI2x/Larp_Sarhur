@@ -20,27 +20,46 @@ export default function MatchesPage() {
         <ul className="mt-4 space-y-2">
           {matches.map((m) => (
             <li key={m.matchId}>
-              <Link
-                href={`/student/chat/${m.matchId}`}
-                className="flex items-center gap-3 rounded-2xl bg-white p-3"
-              >
-                {m.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={m.photoUrl}
-                    alt=""
-                    className="h-12 w-12 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="h-12 w-12 rounded-full bg-rose-100" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{m.displayName}</p>
-                  <p className="truncate text-sm text-zinc-500">
-                    {m.lastMessage ?? m.subjects.join(" · ")}
-                  </p>
+              {m.status === "PENDING" ? (
+                <div className="flex items-center gap-3 rounded-2xl bg-white p-3">
+                  {m.photoUrl ? (
+                    <img
+                      src={m.photoUrl}
+                      alt=""
+                      className="h-12 w-12 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="h-12 w-12 rounded-full bg-rose-100" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{m.displayName}</p>
+                    <p className="truncate text-sm text-zinc-500">
+                      {t.waitingTutor}
+                    </p>
+                  </div>
                 </div>
-              </Link>
+              ) : (
+                <Link
+                  href={`/student/chat/${m.matchId}`}
+                  className="flex items-center gap-3 rounded-2xl bg-white p-3"
+                >
+                  {m.photoUrl ? (
+                    <img
+                      src={m.photoUrl}
+                      alt=""
+                      className="h-12 w-12 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="h-12 w-12 rounded-full bg-rose-100" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{m.displayName}</p>
+                    <p className="truncate text-sm text-zinc-500">
+                      {m.lastMessage ?? m.subjects.join(" · ")}
+                    </p>
+                  </div>
+                </Link>
+              )}
             </li>
           ))}
         </ul>

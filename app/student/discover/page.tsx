@@ -7,6 +7,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { MatchModal } from "@/components/swipe/MatchModal";
 import { SwipeDeck } from "@/components/swipe/SwipeDeck";
 import { useI18n } from "@/lib/i18n";
+import { tagLabel } from "@/lib/tags";
 
 export default function DiscoverPage() {
   const { t } = useI18n();
@@ -16,6 +17,7 @@ export default function DiscoverPage() {
   const [pendingMatch, setPendingMatch] = useState<Id<"matches"> | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
+  const me = useQuery(api.users.currentUser);
   const subjects = useQuery(api.tutors.subjects) ?? [];
   const tutors = useQuery(api.tutors.listDiscover, {
     subject: subject || undefined,
@@ -35,6 +37,11 @@ export default function DiscoverPage() {
     <div className="relative flex min-h-0 flex-1 flex-col">
       <header className="px-4 pt-4">
         <h1 className="text-xl font-bold">{t.appName}</h1>
+        {me?.interestTags && me.interestTags.length > 0 ? (
+          <p className="mt-1 text-xs text-zinc-500">
+            {me.interestTags.map((tag) => tagLabel(t, tag)).join(" · ")}
+          </p>
+        ) : null}
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1 text-sm">
           <select
             aria-label={t.allSubjects}

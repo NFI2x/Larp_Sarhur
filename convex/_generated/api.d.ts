@@ -17,6 +17,7 @@ import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_constants from "../lib/constants.js";
 import type * as lib_jobs from "../lib/jobs.js";
+import type * as lib_tags from "../lib/tags.js";
 import type * as matches from "../matches.js";
 import type * as messages from "../messages.js";
 import type * as notifications from "../notifications.js";
@@ -41,6 +42,7 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/constants": typeof lib_constants;
   "lib/jobs": typeof lib_jobs;
+  "lib/tags": typeof lib_tags;
   matches: typeof matches;
   messages: typeof messages;
   notifications: typeof notifications;

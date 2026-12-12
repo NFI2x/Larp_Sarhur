@@ -1,31 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useI18n } from "@/lib/i18n";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { formatMoney, useI18n } from "@/lib/i18n";
+import { tagLabel } from "@/lib/tags";
 
 export default function TutorHomePage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const mine = useQuery(api.tutors.mine);
+
   return (
-    <main className="flex flex-1 flex-col px-6 py-10">
-      <h1 className="text-3xl font-bold">{t.tutorComingSoon}</h1>
-      <p className="mt-3 text-zinc-600">{t.tutorComingSoonBody}</p>
-      <div className="mt-8 grid gap-3">
-        <Link className="rounded-2xl bg-white p-4" href="/tutor/discover">
-          {t.discover}
+    <main className="flex flex-1 flex-col px-4 py-4">
+      <h1 className="text-xl font-bold">{t.yourProfile}</h1>
+      {mine === undefined ? (
+        <p className="mt-4 text-zinc-500">{t.loading}</p>
+      ) : mine === null ? (
+        <Link
+          href="/onboarding/tutor"
+          className="mt-8 rounded-full bg-[var(--rose)] py-3 text-center font-semibold text-white"
+        >
+          {t.tutorSetup}
         </Link>
-        <Link className="rounded-2xl bg-white p-4" href="/tutor/matches">
-          {t.matches}
-        </Link>
-        <Link className="rounded-2xl bg-white p-4" href="/tutor/schedule">
-          {t.schedule}
-        </Link>
-      </div>
-      <Link
-        href="/student-auth"
-        className="mt-8 rounded-full bg-[var(--rose)] py-3 text-center font-semibold text-white"
-      >
-        {t.goStudent}
-      </Link>
+      ) : (
+        <section className="mt-4 space-y-3 rounded-3xl bg-white p-5">
+          <p className="text-xl font-semibold">{mine.displayName}</p>
+          <p className="text-sm text-zinc-500">
+            {mine.subjects.map((s) => tagLabel(t, s)).join(" · ")}
+          </p>
+          <p className="font-semibold text-[var(--rose)]">
+            {formatMoney(locale, mine.pricePerHour)}
+            {t.perHour}
+          </p>
+          {mine.acceptsGys ? (
+            <p className="text-sm font-medium text-emerald-700">{t.gysBadge}</p>
+          ) : null}
+          {mine.bio ? <p className="text-sm text-zinc-700">{mine.bio}</p> : null}
+          <Link
+            href="/onboarding/tutor"
+            className="inline-block rounded-full bg-[var(--rose)] px-4 py-2 text-sm font-semibold text-white"
+          >
+            {t.editProfile}
+          </Link>
+        </section>
+      )}
+      <p className="mt-6 text-sm text-zinc-500">{t.tutorLiveHint}</p>
     </main>
   );
 }

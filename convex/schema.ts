@@ -44,6 +44,7 @@ export default defineSchema(
       displayName: v.string(),
       avatarStorageId: v.optional(v.id("_storage")),
       locale: localeValidator,
+      interestTags: v.optional(v.array(v.string())),
     }),
 
     tutorProfiles: defineTable({
@@ -57,6 +58,7 @@ export default defineSchema(
       isDemoBot: v.boolean(),
       photoUrl: v.optional(v.string()),
       isOnline: v.boolean(),
+      acceptsGys: v.optional(v.boolean()),
     })
       .index("by_userId", ["userId"])
       .index("by_isDemoBot", ["isDemoBot"]),

@@ -23,7 +23,7 @@ export default function RolePage() {
         </button>
         <button
           type="button"
-          onClick={() => router.push("/tutor")}
+          onClick={() => router.push("/tutor-auth")}
           className="rounded-3xl bg-white p-5 text-left shadow-sm"
         >
           <School className="text-zinc-500" />

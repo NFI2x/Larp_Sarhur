@@ -10,10 +10,21 @@ export const run = mutation({
     const { userId } = await requireUser(ctx);
     await cancelUserJobs(ctx, userId);
 
-    const matches = await ctx.db
+    const asStudent = await ctx.db
       .query("matches")
       .withIndex("by_student", (q) => q.eq("studentId", userId))
       .take(50);
+    const asTutor = await ctx.db
+      .query("matches")
+      .withIndex("by_tutor", (q) => q.eq("tutorId", userId))
+      .take(50);
+    const seen = new Set<string>();
+    const matches = [];
+    for (const match of [...asStudent, ...asTutor]) {
+      if (seen.has(match._id)) continue;
+      seen.add(match._id);
+      matches.push(match);
+    }
 
     for (const match of matches) {
       const messages = await ctx.db

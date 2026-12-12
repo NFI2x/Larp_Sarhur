@@ -30,7 +30,7 @@ export default function StudentAuthPage() {
       locale,
       displayName: t.guestName,
     });
-    router.replace("/student/discover");
+    router.replace("/onboarding/interests");
   }
 
   return (

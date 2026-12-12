@@ -2,6 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { requireUser } from "./lib/auth";
+import { STUDENT_TAGS } from "./lib/constants";
 import { localeValidator, roleValidator } from "./schema";
 
 export const createUser = internalMutation({
@@ -33,6 +34,7 @@ export const currentUser = query({
       displayName: v.string(),
       avatarStorageId: v.optional(v.id("_storage")),
       locale: localeValidator,
+      interestTags: v.optional(v.array(v.string())),
     }),
   ),
   handler: async (ctx) => {
@@ -56,8 +58,22 @@ export const completeOnboarding = mutation({
       role: args.role,
       isGuest: args.isGuest,
       locale: args.locale,
-      displayName: args.displayName.trim() || (args.isGuest ? "Guest" : "Student"),
+      displayName:
+        args.displayName.trim() ||
+        (args.role === "tutor" ? "Tutor" : args.isGuest ? "Guest" : "Student"),
     });
+    return null;
+  },
+});
+
+export const setInterestTags = mutation({
+  args: { tags: v.array(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { userId } = await requireUser(ctx);
+    const allowed = new Set<string>(STUDENT_TAGS);
+    const tags = [...new Set(args.tags)].filter((tag) => allowed.has(tag));
+    await ctx.db.patch("users", userId, { interestTags: tags });
     return null;
   },
 });
