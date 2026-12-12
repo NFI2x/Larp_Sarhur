@@ -21,11 +21,12 @@ export function TagPicker({
           <button
             key={tag}
             type="button"
+            aria-pressed={on}
             onClick={() => onToggle(tag)}
-            className={`rounded-full px-4 py-2 text-sm font-medium ${
+            className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
               on
-                ? "bg-[var(--rose)] text-white"
-                : "bg-white text-zinc-700"
+                ? "border-[var(--rose)] bg-[var(--rose)] text-white shadow-xs"
+                : "border-rose-100 bg-white text-zinc-700 hover:border-rose-200 hover:bg-rose-50/50 sm:bg-[var(--cream)]"
             }`}
           >
             {tagLabel(t, tag)}

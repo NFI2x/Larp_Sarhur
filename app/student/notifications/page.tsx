@@ -19,24 +19,24 @@ export default function NotificationsPage() {
   }, []);
 
   return (
-    <main className="flex-1 px-4 py-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">{t.notifications}</h1>
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold sm:text-3xl">{t.notifications}</h1>
         <button
           type="button"
-          className="text-sm text-[var(--rose)]"
+          className="rounded-full px-3 py-1 text-sm font-medium text-[var(--rose)] transition hover:bg-rose-50"
           onClick={() => void markAll({})}
         >
           {t.markAllRead}
         </button>
       </div>
       {perm === "default" ? (
-        <div className="mt-3 rounded-2xl bg-white p-3 text-sm">
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-rose-100/80 bg-white p-4 text-sm shadow-xs sm:flex-row sm:items-center sm:justify-between">
           <p>{t.enableNotifs}</p>
-          <div className="mt-2 flex gap-2">
+          <div className="flex shrink-0 gap-2">
             <button
               type="button"
-              className="rounded-full bg-[var(--rose)] px-3 py-1 text-white"
+              className="rounded-full bg-[var(--rose)] px-4 py-1.5 font-medium text-white transition hover:opacity-95"
               onClick={async () => {
                 const next = await requestBrowserNotifications();
                 setPerm(next);
@@ -46,7 +46,7 @@ export default function NotificationsPage() {
             </button>
             <button
               type="button"
-              className="rounded-full bg-zinc-100 px-3 py-1"
+              className="rounded-full bg-zinc-100 px-4 py-1.5 font-medium text-zinc-700 transition hover:bg-zinc-200"
               onClick={() => setPerm("denied")}
             >
               {t.enableNotifsNo}
@@ -59,18 +59,20 @@ export default function NotificationsPage() {
       ) : notes.length === 0 ? (
         <p className="mt-8 text-zinc-500">{t.noNotifications}</p>
       ) : (
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-5 space-y-2.5">
           {notes.map((n) => (
             <li key={n._id}>
               <Link
                 href={n.link}
                 onClick={() => void markRead({ notificationId: n._id })}
-                className={`block rounded-2xl p-3 ${
-                  n.isRead ? "bg-white" : "bg-rose-50"
+                className={`block rounded-2xl border p-4 shadow-xs transition hover:shadow-md ${
+                  n.isRead
+                    ? "border-rose-100/60 bg-white"
+                    : "border-rose-200 bg-rose-50"
                 }`}
               >
                 <p className="font-semibold">{n.title}</p>
-                <p className="text-sm text-zinc-600">{n.body}</p>
+                <p className="mt-0.5 text-sm text-zinc-600">{n.body}</p>
               </Link>
             </li>
           ))}

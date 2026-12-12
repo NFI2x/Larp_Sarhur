@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -18,12 +19,18 @@ export default function DiscoverPage() {
   const [dismissed, setDismissed] = useState(false);
 
   const me = useQuery(api.users.currentUser);
-  const subjects = useQuery(api.tutors.subjects) ?? [];
-  const tutors = useQuery(api.tutors.listDiscover, {
-    subject: subject || undefined,
-    maxPrice: maxPrice === "" ? undefined : maxPrice,
-    mode: mode || undefined,
-  });
+  const isStudent = me?.role === "student";
+  const subjects = useQuery(api.tutors.subjects, isStudent ? {} : "skip") ?? [];
+  const tutors = useQuery(
+    api.tutors.listDiscover,
+    isStudent
+      ? {
+          subject: subject || undefined,
+          maxPrice: maxPrice === "" ? undefined : maxPrice,
+          mode: mode || undefined,
+        }
+      : "skip",
+  );
   const swipe = useMutation(api.swipes.swipe);
   const pending = useQuery(
     api.matches.watchPending,
@@ -34,18 +41,33 @@ export default function DiscoverPage() {
     !dismissed && pending?.status === "ACCEPTED" && pendingMatch;
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      <header className="px-4 pt-4">
-        <h1 className="text-xl font-bold">{t.appName}</h1>
-        {me?.interestTags && me.interestTags.length > 0 ? (
-          <p className="mt-1 text-xs text-zinc-500">
-            {me.interestTags.map((tag) => tagLabel(t, tag)).join(" · ")}
-          </p>
-        ) : null}
-        <div className="mt-3 flex gap-2 overflow-x-auto pb-1 text-sm">
+    <div className="relative mx-auto flex h-full min-h-0 w-full max-w-5xl flex-1 flex-col px-4 pt-3 sm:px-6 sm:pt-5 lg:px-8">
+      <header className="flex shrink-0 flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold sm:text-2xl md:hidden">
+            {t.appName}
+          </h1>
+          <h1 className="hidden text-2xl font-bold md:block sm:text-3xl">
+            {t.discover}
+          </h1>
+          <Link
+            href="/onboarding/interests"
+            className="mt-1 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full bg-white/80 px-2.5 py-1 text-xs text-zinc-600 ring-1 ring-rose-100 transition hover:bg-rose-50 hover:text-[var(--rose)]"
+          >
+            <span className="truncate">
+              {me?.interestTags && me.interestTags.length > 0
+                ? me.interestTags.map((tag) => tagLabel(t, tag)).join(" · ")
+                : t.pickInterests}
+            </span>
+            <span aria-hidden className="text-[var(--rose)]">
+              ✎
+            </span>
+          </Link>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 text-xs sm:flex sm:flex-wrap sm:gap-2 sm:text-sm">
           <select
             aria-label={t.allSubjects}
-            className="rounded-full bg-white px-3 py-2"
+            className="min-w-0 truncate rounded-full border border-rose-100 bg-white px-2.5 py-2 shadow-xs sm:px-3.5"
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
           >
@@ -58,7 +80,7 @@ export default function DiscoverPage() {
           </select>
           <select
             aria-label={t.anyPrice}
-            className="rounded-full bg-white px-3 py-2"
+            className="min-w-0 truncate rounded-full border border-rose-100 bg-white px-2.5 py-2 shadow-xs sm:px-3.5"
             value={maxPrice}
             onChange={(e) =>
               setMaxPrice(e.target.value === "" ? "" : Number(e.target.value))
@@ -71,7 +93,7 @@ export default function DiscoverPage() {
           </select>
           <select
             aria-label={t.anyMode}
-            className="rounded-full bg-white px-3 py-2"
+            className="min-w-0 truncate rounded-full border border-rose-100 bg-white px-2.5 py-2 shadow-xs sm:px-3.5"
             value={mode}
             onChange={(e) =>
               setMode(e.target.value as "" | "online" | "onsite" | "both")

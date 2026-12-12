@@ -4,7 +4,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { api } from "@/convex/_generated/api";
-import { BottomNav } from "@/components/ui/BottomNav";
+import { AppShell } from "@/components/ui/AppShell";
 import { useI18n } from "@/lib/i18n";
 
 export default function SettingsPage() {
@@ -17,61 +17,64 @@ export default function SettingsPage() {
   const router = useRouter();
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <main className="flex-1 px-4 py-4">
-        <h1 className="text-xl font-bold">{t.settings}</h1>
-        <section className="mt-6 rounded-2xl bg-white p-4">
-          <p className="text-sm text-zinc-500">{t.language}</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {(["th", "en"] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                className={`rounded-full py-2 ${
-                  locale === code
-                    ? "bg-[var(--rose)] text-white"
-                    : "bg-zinc-100"
-                }`}
-                onClick={() => {
-                  setLocale(code);
-                  if (user) void setUserLocale({ locale: code });
-                }}
-              >
-                {code === "th" ? "ไทย" : "English"}
-              </button>
-            ))}
-          </div>
-        </section>
-        <section className="mt-4 space-y-2 rounded-2xl bg-white p-4">
-          <p className="text-sm text-zinc-500">{t.resetHint}</p>
+    <AppShell>
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <h1 className="text-2xl font-bold sm:text-3xl">{t.settings}</h1>
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <section className="rounded-3xl border border-rose-100/80 bg-white p-5 shadow-xs">
+            <p className="text-sm font-medium text-zinc-500">{t.language}</p>
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              {(["th", "en"] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  className={`rounded-full py-2.5 text-sm font-semibold transition ${
+                    locale === code
+                      ? "bg-[var(--rose)] text-white shadow-xs"
+                      : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                  }`}
+                  onClick={() => {
+                    setLocale(code);
+                    if (user) void setUserLocale({ locale: code });
+                  }}
+                >
+                  {code === "th" ? "ไทย" : "English"}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="space-y-3 rounded-3xl border border-rose-100/80 bg-white p-5 shadow-xs">
+            <p className="text-sm text-zinc-500">{t.resetHint}</p>
+            <button
+              type="button"
+              className="w-full rounded-full bg-zinc-900 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800"
+              onClick={() => void reset({})}
+            >
+              {t.resetDemo}
+            </button>
+            <p className="pt-2 text-sm text-zinc-500">{t.fastForwardHint}</p>
+            <button
+              type="button"
+              className="w-full rounded-full bg-[var(--rose)] py-3 text-sm font-semibold text-white transition hover:opacity-95"
+              onClick={() => void fastForward({})}
+            >
+              {t.fastForward}
+            </button>
+          </section>
+        </div>
+        <div className="mt-8 flex justify-center md:justify-start">
           <button
             type="button"
-            className="w-full rounded-full bg-zinc-900 py-3 text-white"
-            onClick={() => void reset({})}
+            className="rounded-full px-6 py-2.5 text-sm font-medium text-zinc-500 transition hover:bg-white hover:text-zinc-900"
+            onClick={async () => {
+              await signOut();
+              router.replace("/welcome");
+            }}
           >
-            {t.resetDemo}
+            {t.signOut}
           </button>
-          <p className="pt-2 text-sm text-zinc-500">{t.fastForwardHint}</p>
-          <button
-            type="button"
-            className="w-full rounded-full bg-[var(--rose)] py-3 text-white"
-            onClick={() => void fastForward({})}
-          >
-            {t.fastForward}
-          </button>
-        </section>
-        <button
-          type="button"
-          className="mt-6 w-full text-sm text-zinc-500"
-          onClick={async () => {
-            await signOut();
-            router.replace("/welcome");
-          }}
-        >
-          {t.signOut}
-        </button>
+        </div>
       </main>
-      <BottomNav />
-    </div>
+    </AppShell>
   );
 }

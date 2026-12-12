@@ -34,33 +34,35 @@ export default function StudentAuthPage() {
   }
 
   return (
-    <main className="flex flex-1 flex-col justify-between px-6 py-10">
-      <div>
-        <h1 className="text-3xl font-bold">{t.student}</h1>
-        <p className="mt-2 text-sm text-zinc-500">{t.guestHint}</p>
-      </div>
-      <div className="space-y-3">
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => void asGuest()}
-          className="w-full rounded-full bg-[var(--rose)] py-4 font-semibold text-white disabled:opacity-60"
-        >
-          {t.continueGuest}
-        </button>
-        <Link
-          href="/signup"
-          className="block w-full rounded-full bg-white py-4 text-center font-semibold"
-        >
-          {t.signUp}
-        </Link>
-        <Link
-          href="/signin"
-          className="block w-full py-2 text-center text-sm text-zinc-500"
-        >
-          {t.signIn}
-        </Link>
+    <main className="flex min-h-dvh flex-1 flex-col items-center justify-center p-0 sm:p-6 md:p-10">
+      <div className="flex min-h-dvh w-full flex-col justify-between px-6 py-10 sm:min-h-[460px] sm:max-w-md sm:rounded-[32px] sm:border sm:border-rose-100 sm:bg-white sm:p-10 sm:shadow-xl">
+        <div>
+          <h1 className="text-3xl font-bold sm:text-4xl">{t.student}</h1>
+          <p className="mt-2 text-sm text-zinc-500 sm:text-base">{t.guestHint}</p>
+        </div>
+        <div className="mt-10 space-y-3">
+          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => void asGuest()}
+            className="w-full rounded-full bg-[var(--rose)] py-4 font-semibold text-white transition hover:opacity-95 disabled:opacity-60"
+          >
+            {t.continueGuest}
+          </button>
+          <Link
+            href="/signup"
+            className="block w-full rounded-full bg-white py-4 text-center font-semibold transition hover:bg-rose-50 sm:bg-[var(--cream)]"
+          >
+            {t.signUp}
+          </Link>
+          <Link
+            href="/signin"
+            className="block w-full py-2 text-center text-sm text-zinc-500 transition hover:text-[var(--ink)]"
+          >
+            {t.signIn}
+          </Link>
+        </div>
       </div>
     </main>
   );

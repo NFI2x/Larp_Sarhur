@@ -18,34 +18,37 @@ export function MatchModal({
   return (
     <div
       role="dialog"
+      aria-modal="true"
       aria-labelledby="match-title"
-      className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/70 px-6 text-center text-white"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
     >
-      <p id="match-title" className="text-4xl font-black tracking-tight">
-        {t.itsAMatch}
-      </p>
-      {photoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={photoUrl}
-          alt={name}
-          className="mt-6 h-32 w-32 rounded-full object-cover ring-4 ring-[var(--rose)]"
-        />
-      ) : null}
-      <p className="mt-4 text-lg">{name}</p>
-      <Link
-        href={`/student/chat/${matchId}`}
-        className="mt-8 w-full rounded-full bg-[var(--rose)] py-3 font-semibold"
-      >
-        {t.startChat}
-      </Link>
-      <button
-        type="button"
-        onClick={onClose}
-        className="mt-3 w-full rounded-full bg-white/10 py-3"
-      >
-        {t.keepSwiping}
-      </button>
+      <div className="flex w-full max-w-sm flex-col items-center rounded-3xl bg-[#1c1220]/95 p-6 text-center text-white shadow-2xl ring-1 ring-white/10 sm:p-8">
+        <p id="match-title" className="text-3xl font-black tracking-tight sm:text-4xl">
+          {t.itsAMatch}
+        </p>
+        {photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photoUrl}
+            alt={name}
+            className="mt-6 h-28 w-28 rounded-full object-cover ring-4 ring-[var(--rose)] sm:h-32 sm:w-32"
+          />
+        ) : null}
+        <p className="mt-4 text-lg font-medium">{name}</p>
+        <Link
+          href={`/student/chat/${matchId}`}
+          className="mt-7 w-full rounded-full bg-[var(--rose)] py-3 font-semibold transition hover:opacity-95"
+        >
+          {t.startChat}
+        </Link>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-3 w-full rounded-full bg-white/10 py-3 font-medium transition hover:bg-white/20"
+        >
+          {t.keepSwiping}
+        </button>
+      </div>
     </div>
   );
 }

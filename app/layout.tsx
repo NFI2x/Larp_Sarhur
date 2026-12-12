@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Thai, Outfit } from "next/font/google";
 import { Suspense, type ReactNode } from "react";
 import { ConvexAuthNextjsServerProvider } from "@/lib/convexAuth";
@@ -18,6 +18,12 @@ const notoThai = Noto_Sans_Thai({
 export const metadata: Metadata = {
   title: "Tiwder",
   description: "Swipe to match with tutors",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

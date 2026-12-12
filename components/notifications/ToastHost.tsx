@@ -36,7 +36,7 @@ export function ToastHost() {
   return (
     <div
       role="status"
-      className="absolute left-4 right-4 top-4 z-50 rounded-2xl bg-[var(--ink)] px-4 py-3 text-sm text-white shadow-lg"
+      className="fixed inset-x-4 top-4 z-50 mx-auto max-w-md rounded-2xl bg-[var(--ink)] px-4 py-3 text-sm text-white shadow-xl sm:inset-x-auto sm:right-6 sm:top-6 sm:mx-0 sm:w-full sm:max-w-sm"
     >
       {toast}
     </div>

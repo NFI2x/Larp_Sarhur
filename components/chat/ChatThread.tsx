@@ -36,10 +36,15 @@ export function ChatThread({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     void markRead({ matchId });
   }, [matchId, markRead, results.length]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [results.length]);
 
   const chronological = [...results].reverse();
   const canChat = match?.status === "ACCEPTED";
@@ -83,118 +88,144 @@ export function ChatThread({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b border-rose-100 bg-white px-3 py-3">
-        <Link href={backHref} className="text-sm text-zinc-500">
-          {t.back}
-        </Link>
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{match?.displayName ?? "…"}</p>
-          {typing ? (
-            <p className="text-xs text-[var(--rose)]">{t.typing}</p>
-          ) : null}
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <header className="shrink-0 border-b border-rose-100 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+        <div className="mx-auto flex w-full max-w-3xl items-center gap-3">
+          <Link
+            href={backHref}
+            className="rounded-full px-2.5 py-1 text-sm font-medium text-zinc-500 transition hover:bg-rose-50 hover:text-[var(--ink)]"
+          >
+            {t.back}
+          </Link>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold sm:text-lg">
+              {match?.displayName ?? "…"}
+            </p>
+            {typing ? (
+              <p className="text-xs text-[var(--rose)]">{t.typing}</p>
+            ) : match && !canChat ? (
+              <p className="text-xs text-zinc-500">{t.waitingTutor}</p>
+            ) : null}
+          </div>
         </div>
       </header>
-      <div className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
-        {status === "CanLoadMore" ? (
-          <button
-            type="button"
-            className="mx-auto block text-xs text-zinc-400"
-            onClick={() => loadMore(20)}
-          >
-            ↑
-          </button>
-        ) : null}
-        {chronological.map((m) => (
-          <div
-            key={m._id}
-            className={`flex ${m.mine ? "justify-end" : "justify-start"}`}
-          >
-            <div
-              className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${
-                m.mine
-                  ? "bg-[var(--rose)] text-white"
-                  : "bg-white text-zinc-900"
-              }`}
-            >
-              {m.type === "appointment_proposal" && m.appointmentId ? (
-                <ProposalCard appointmentId={m.appointmentId} />
-              ) : m.type === "homework_photo" ? (
-                <div>
-                  {m.imageUrl ? (
-                    <img
-                      src={m.imageUrl}
-                      alt={m.body}
-                      className="mb-1 max-h-56 w-full rounded-xl object-cover"
-                    />
-                  ) : (
-                    <p>{m.body}</p>
-                  )}
-                </div>
-              ) : (
-                <p className="whitespace-pre-wrap">{m.body}</p>
-              )}
-              <p
-                className={`mt-1 text-[10px] ${
-                  m.mine ? "text-white/70" : "text-zinc-400"
-                }`}
-              >
-                {formatTime(locale, m._creationTime)}
-                {m.readAt ? " · ✓✓" : ""}
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
-      {error ? <p className="px-3 text-xs text-red-500">{error}</p> : null}
-      <form
-        onSubmit={(e) => void onSend(e)}
-        className="flex gap-2 border-t border-rose-100 bg-white p-3"
-      >
-        {allowHomework ? (
-          <>
-            <input
-              ref={photoInput}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="sr-only"
-              aria-label={t.sendPhoto}
-              disabled={uploading || !canChat}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void onPickPhoto(file);
-              }}
-            />
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-col space-y-3">
+          {status === "CanLoadMore" ? (
             <button
               type="button"
-              className="rounded-full bg-[var(--cream)] p-3 text-[var(--rose)] disabled:opacity-50"
-              aria-label={t.sendPhoto}
-              disabled={uploading || !canChat}
-              onClick={() => photoInput.current?.click()}
+              className="mx-auto block rounded-full bg-white px-3 py-1 text-xs text-zinc-500 shadow-xs transition hover:bg-rose-50"
+              onClick={() => loadMore(20)}
             >
-              <Camera className="h-5 w-5" />
+              ↑
             </button>
-          </>
-        ) : null}
-        <input
-          aria-label={t.typeMessage}
-          className="flex-1 rounded-full bg-[var(--cream)] px-4 py-3"
-          placeholder={uploading ? t.sendingPhoto : t.typeMessage}
-          value={text}
-          disabled={uploading || !canChat}
-          onChange={(e) => {
-            setText(e.target.value);
-            void setTyping({ matchId, typing: e.target.value.length > 0 });
-          }}
-        />
-        <button
-          type="submit"
-          className="rounded-full bg-[var(--rose)] px-4 py-3 font-semibold text-white disabled:opacity-50"
-          disabled={uploading || !canChat}
-        >
-          {t.send}
-        </button>
+          ) : null}
+          {chronological.map((m) => (
+            <div
+              key={m._id}
+              className={`flex ${m.mine ? "justify-end" : "justify-start"}`}
+            >
+              <div
+                className={`max-w-[85%] break-words rounded-2xl px-3.5 py-2.5 text-sm shadow-xs sm:max-w-[75%] lg:max-w-[65%] ${
+                  m.mine
+                    ? "bg-[var(--rose)] text-white"
+                    : "bg-white text-zinc-900"
+                }`}
+              >
+                {m.type === "appointment_proposal" && m.appointmentId ? (
+                  <ProposalCard appointmentId={m.appointmentId} />
+                ) : m.type === "homework_photo" ? (
+                  <div>
+                    {m.imageUrl ? (
+                      <a
+                        href={m.imageUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={m.imageUrl}
+                          alt={m.body}
+                          className="mb-1 max-h-64 w-full rounded-xl object-cover sm:max-h-72"
+                        />
+                      </a>
+                    ) : (
+                      <p>{m.body}</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="whitespace-pre-wrap">{m.body}</p>
+                )}
+                <p
+                  className={`mt-1 text-[10px] ${
+                    m.mine ? "text-white/75" : "text-zinc-400"
+                  }`}
+                >
+                  {formatTime(locale, m._creationTime)}
+                  {m.readAt ? " · ✓✓" : ""}
+                </p>
+              </div>
+            </div>
+          ))}
+          <div ref={endRef} />
+        </div>
+      </div>
+      {error ? (
+        <div className="shrink-0 bg-white/95 px-4 pt-2 sm:px-6">
+          <p className="mx-auto max-w-3xl text-xs text-red-600">{error}</p>
+        </div>
+      ) : null}
+      <form
+        onSubmit={(e) => void onSend(e)}
+        className="shrink-0 border-t border-rose-100 bg-white/95 p-3 backdrop-blur sm:px-6 sm:py-4"
+      >
+        <div className="mx-auto flex w-full max-w-3xl items-center gap-2 sm:gap-3">
+          {allowHomework ? (
+            <>
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                aria-label={t.sendPhoto}
+                disabled={uploading || !canChat}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void onPickPhoto(file);
+                }}
+              />
+              <button
+                type="button"
+                className="shrink-0 rounded-full bg-[var(--cream)] p-3 text-[var(--rose)] transition hover:bg-rose-100/70 disabled:opacity-50"
+                aria-label={t.sendPhoto}
+                title={t.sendPhoto}
+                disabled={uploading || !canChat}
+                onClick={() => photoInput.current?.click()}
+              >
+                <Camera className="h-5 w-5" />
+              </button>
+            </>
+          ) : null}
+          <input
+            aria-label={t.typeMessage}
+            className="min-w-0 flex-1 rounded-full bg-[var(--cream)] px-4 py-3 text-sm sm:text-base disabled:opacity-60"
+            placeholder={uploading ? t.sendingPhoto : t.typeMessage}
+            value={text}
+            disabled={uploading || !canChat}
+            onChange={(e) => {
+              setText(e.target.value);
+              void setTyping({ matchId, typing: e.target.value.length > 0 });
+            }}
+          />
+          <button
+            type="submit"
+            className="shrink-0 rounded-full bg-[var(--rose)] px-5 py-3 text-sm font-semibold text-white transition hover:opacity-95 disabled:opacity-50 sm:px-6"
+            disabled={uploading || !canChat}
+          >
+            {t.send}
+          </button>
+        </div>
       </form>
     </div>
   );

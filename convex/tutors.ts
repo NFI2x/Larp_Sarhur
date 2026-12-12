@@ -50,6 +50,8 @@ export const listDiscover = query({
     const cards = [];
     for (const profile of profiles) {
       if (profile.userId === userId) continue;
+      const tutor = await ctx.db.get("users", profile.userId);
+      if (tutor === null || tutor.role !== "tutor") continue;
       if (swiped.has(profile.userId)) continue;
       const acceptsGys = profile.acceptsGys === true;
       if (!tutorMatchesTags(profile.subjects, acceptsGys, interestTags)) {
@@ -67,8 +69,6 @@ export const listDiscover = query({
       ) {
         continue;
       }
-      const tutor = await ctx.db.get("users", profile.userId);
-      if (tutor === null) continue;
       cards.push({
         tutorId: profile.userId,
         profileId: profile._id,
